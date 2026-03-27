@@ -17,15 +17,15 @@ def experiment_menu():
         parts = participant_id.split("_")
         if len(parts) != 3:
             print("Invalid format. Use subXX_tX_dX")
-        
+        else:
+            run(participant_id)
+            break
         """
         channel_idx = input("Type the channel index to plot (0-3 for ear, 0-7 for scalp): ")
 
         if not channel_idx.isdigit():
             print("Invalid input. Please enter a number.")
         """
-        run(participant_id)
-        break
 
 
 def run(participant_id):
@@ -43,7 +43,8 @@ def run(participant_id):
         "right": visual.TextStim(win, text="→", color="white", height=0.2),
         "eyes_open": visual.TextStim(win, text="Eyes open", height=0.1, color="white"),
         "eyes_close": visual.TextStim(win, text="Eyes closed", height=0.1, color="white"),
-        "start": visual.TextStim(win, text="Press SPACE to start\n(ESC to quit)", height=0.1, color="white")
+        "start": visual.TextStim(win, text="Press SPACE to start\n(ESC to quit)", height=0.1, color="white"),
+        "finish": visual.TextStim(win, text="Experiment finished!\nThank you for participating.", height=0.1, color="white")
     }
     csv_file_name = create_csv(CONFIG, participant_id=participant_id)
     
@@ -55,7 +56,7 @@ def run(participant_id):
 
     stimuli["start"].draw()
     win.flip()
-    marker = CONFIG["markers"]["start"]
+    marker = CONFIG["markers"]["start_finish"]
     send_marker(outlet, marker)
     keys = event.waitKeys(keyList=['space', 'escape'])
     if 'escape' in keys:
@@ -97,5 +98,9 @@ def run(participant_id):
             countdown(CONFIG, win, stimuli["rest"])
 
     # end experiment
+    stimuli["finish"].draw()
+    win.flip()
+    marker = CONFIG["markers"]["start_finish"]
+    send_marker(outlet, marker)
     win.close()
     core.quit()

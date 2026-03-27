@@ -2,10 +2,11 @@ import pyxdf
 import pyedflib
 import numpy as np
 import matplotlib.pyplot as plt
+from scipy import signal
 
 # Path to your files
-participant_id = "test_markers"
-xdf_file = f"C:/Users/Claudia Boixader/Desktop/eeg/data/{participant_id}.xdf"
+participant_id = "sub01_t1_test"
+xdf_file = f"C:/Users/Claudia Boixader/Desktop/eeg/data/raw/{participant_id}.xdf"
 edf_file = r"C:\Users\Claudia Boixader\Desktop\eeg\data\0206.edf"
 
 # Variable to define which data to load and plot
@@ -83,11 +84,12 @@ def xdf_to_numpy(xdf_file):
     return eeg_1, eeg_2, eeg_3, eeg_1_ts, eeg_2_ts, eeg_3_ts, markers
 
 
-def plot_eeg_with_markers_xdf(eeg, timestamps, markers,
+def plot_eeg_scalp(eeg, timestamps, markers,
                           channel_index=0,
                           duration=None,
                           title="EEG with Markers",
-                          save_path=None):
+                          save_path=None,
+                          ax=None):
     """
     eeg: numpy array (samples, channels)
     timestamps: numpy array (samples,)
@@ -107,8 +109,10 @@ def plot_eeg_with_markers_xdf(eeg, timestamps, markers,
         time = time[mask]
         signal = signal[mask]
 
-    plt.figure()
-    plt.plot(time, signal)
+    if ax is None:
+        fig, ax = plt.subplots()
+
+    ax.plot(time, signal)
 
     # Unique marker labels
     label_color_map = MARKER_COLORS
@@ -122,8 +126,8 @@ def plot_eeg_with_markers_xdf(eeg, timestamps, markers,
             label = m['label']
             color = label_color_map[label]
 
-            plt.axvline(marker_time, color=color)
-            plt.text(marker_time,
+            ax.axvline(marker_time, color=color)
+            ax.text(marker_time,
                     signal.max(),
                     label,
                     rotation=90,
@@ -132,18 +136,52 @@ def plot_eeg_with_markers_xdf(eeg, timestamps, markers,
 
     # Legend
     for label, color in label_color_map.items():
-        plt.plot([], [], color=color, label=label)
-    plt.legend()
+        ax.plot([], [], color=color, label=label)
+    if ax is not None and channel_index == 0:
+        ax.legend()
 
-    plt.xlabel("Time (s)")
-    plt.ylabel("Amplitude")
-    plt.title(f"{title} - Channel: {channel_index}")
-    if save_path is not None:
-        plt.savefig(save_path, dpi=300, bbox_inches='tight')
+    ax.set_xlabel("Time (s)")
+    ax.set_ylabel("Amplitude")
+    ax.set_title(f"{title} - Channel: {channel_index}")
+    if ax is None:
+        if save_path is not None:
+            plt.savefig(save_path, dpi=300, bbox_inches='tight')
+        plt.show()
+
+
+def plot_multichannel_scalp(eeg, timestamps, markers,
+                                              channel_indices,
+                                              duration=None,
+                                              title="Multichannel EEG"):
+
+    n_channels = len(channel_indices)
+    fig, axes = plt.subplots(n_channels, 1,
+                             figsize=(12, 2*n_channels),
+                             sharex=True)
+
+    if n_channels == 1:
+        axes = [axes]
+
+    for i, ch in enumerate(channel_indices):
+        plot_eeg_scalp(
+            eeg=eeg,
+            timestamps=timestamps,
+            markers=markers,
+            channel_index=ch,
+            duration=duration,
+            ax=axes[i]   # 👈 KEY POINT
+        )
+
+        axes[i].set_ylabel(f"Ch {ch}")
+
+    axes[-1].set_xlabel("Time (s)")
+    fig.suptitle(title)
+
+    plt.tight_layout()
     plt.show()
 
 
-def plot_eeg_edf(eeg,
+def plot_eeg_ear(eeg,
                  fs,
                  markers=None,
                  channel_index=0,
@@ -206,6 +244,7 @@ def plot_eeg_edf(eeg,
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
     plt.show()
 
+
 if __name__ == '__main__':
     # convert data from xdf to numpy and plot
     # xdf data has timestamps
@@ -213,7 +252,7 @@ if __name__ == '__main__':
     channel_idx = 0
     if scalp:
         eeg_1, eeg_2, eeg_3, eeg_1_ts, eeg_2_ts, eeg_3_ts, markers = xdf_to_numpy(xdf_file=xdf_file)
-        plot_eeg_with_markers_xdf(eeg=eeg_1, 
+        plot_eeg_scalp(eeg=eeg_1, 
                                 timestamps=eeg_1_ts, 
                                 markers=markers, 
                                 channel_index=channel_idx, 
@@ -223,11 +262,9 @@ if __name__ == '__main__':
     if ear:
         # whilst edf data assumes fixed sampling rate, so time can be reconstructed
         eeg_1 = edf_to_numpy(edf_file=edf_file)
-        plot_eeg_edf(eeg=eeg_1, 
+        plot_eeg_ear(eeg=eeg_1, 
                     fs=250, 
                     channel_index=channel_idx, 
                     title="Ear EEG",
                     save_path=f"output/plots/ear_eeg_{participant_id}.png")
-    # save data
-    # missing
     

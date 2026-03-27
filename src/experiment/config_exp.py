@@ -19,18 +19,10 @@ CONFIG = {
     "markers": {
         "eyes_open": 50,
         "eyes_close": 51,
-        "start": 100,
+        "start_finish": 100,
         "left": 1,
         "right": 2,
         "rest": 200
-    },
-
-    "channels": {
-        "eeg_idx": 0
-    },
-
-    "paths": {
-        "csv_folder": "output/experiment_labels"
     },
 
     "audio": {
@@ -38,5 +30,10 @@ CONFIG = {
         "close": 400,
         "change": 600,
         "duration": 0.3
+    },
+
+    "paths": {
+        "csv_folder": "output/experiment_labels"
     }
+
 }
