@@ -20,12 +20,6 @@ def experiment_menu():
         else:
             run(participant_id)
             break
-        """
-        channel_idx = input("Type the channel index to plot (0-3 for ear, 0-7 for scalp): ")
-
-        if not channel_idx.isdigit():
-            print("Invalid input. Please enter a number.")
-        """
 
 
 def run(participant_id):
@@ -58,6 +52,13 @@ def run(participant_id):
     win.flip()
     marker = CONFIG["markers"]["start_finish"]
     send_marker(outlet, marker)
+    append_csv(
+        csv_file_name,
+        0,
+        "start",
+        "start",
+        CONFIG["markers"]["start_finish"]
+    )
     keys = event.waitKeys(keyList=['space', 'escape'])
     if 'escape' in keys:
         win.close()
@@ -79,8 +80,6 @@ def run(participant_id):
             stimuli[direction].draw()
             sounds["change"].play()
             win.flip()
-            wait(CONFIG, "stim_time", win)
-
             marker = CONFIG["markers"][direction]
             send_marker(outlet, marker)
 
@@ -91,10 +90,19 @@ def run(participant_id):
                 direction,
                 CONFIG["markers"][direction]
             )
+            wait(CONFIG, "stim_time", win)
 
         # rest period
         if block < CONFIG["experiment"]["n_blocks"] - 1:
             sounds["change"].play()
+            send_marker(outlet, CONFIG["markers"]["rest"])
+            append_csv(
+                csv_file_name,
+                0,
+                "rest",
+                "rest",
+                CONFIG["markers"]["rest"]
+            )
             countdown(CONFIG, win, stimuli["rest"])
 
     # end experiment
@@ -102,5 +110,12 @@ def run(participant_id):
     win.flip()
     marker = CONFIG["markers"]["start_finish"]
     send_marker(outlet, marker)
+    append_csv(
+        csv_file_name,
+        0,
+        "end",
+        "end",
+        CONFIG["markers"]["start_finish"]
+    )
     win.close()
     core.quit()

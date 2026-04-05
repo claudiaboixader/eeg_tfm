@@ -1,4 +1,5 @@
 import warnings
+from src.segmentation import run_dataset_builder
 import src.experiment.run_experiment as run_experiment
 import src.visualization.run_plots as run_plots
 warnings.filterwarnings("ignore")
@@ -28,8 +29,11 @@ if __name__ == "__main__":
 
         elif mode == "3":
             print("Mode 3: Create Dataset")
+            run_dataset_builder.dataset_builder_menu()   
+
         elif mode == "4":
             print("Mode 4: Preprocess Data")
+            
         elif mode == "5":
             print("Mode 5: Exit")
             print("Exiting the program. Goodbye!")

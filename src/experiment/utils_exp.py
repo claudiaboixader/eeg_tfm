@@ -93,8 +93,8 @@ def run_eyes_sequence(config, win, stimuli, outlet, csv_file):
         win.flip()
 
         marker = eyes_map[state]["marker"]
-        outlet.push_sample([marker])
-
+        send_marker(outlet, marker)
+        
         append_csv(
             csv_file,
             block=0, # since it will be only one block at the beggining, we can set it to 0 
@@ -103,6 +103,4 @@ def run_eyes_sequence(config, win, stimuli, outlet, csv_file):
             marker=marker
         )
 
-        timer = core.Clock()
-        while timer.getTime() < config["eyes"]["duration"]:
-            check_escape(win)
+        wait(config, "eyes_time", win)

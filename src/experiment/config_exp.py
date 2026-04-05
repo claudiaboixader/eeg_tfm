@@ -12,8 +12,7 @@ CONFIG = {
     },
 
     "eyes": {
-        "sequence": ["open", "close", "open", "close", "open"],
-        "duration": 7
+        "sequence": ["open", "close", "open", "close", "open"]
     },
 
     "markers": {

@@ -28,8 +28,6 @@ def edf_to_numpy(edf_file):
 
     # Get number of signals (channels)
     n_signals = f.signals_in_file
-    # Get signal labels
-    signal_labels = f.getSignalLabels()
 
     # Read all signals into a numpy array
     signals = []
@@ -40,9 +38,13 @@ def edf_to_numpy(edf_file):
     # Close file
     f.close()
 
-    print("Shape of data:", len(signals), "channels")
-    print("Channels samples: ", [len(signals[i]) for i in range(len(signals))])
-    return signals
+    eeg = np.vstack(signals[0:4]).T
+    acc = np.vstack(signals[4:7]).T
+
+    print("EEG shape:", eeg.shape)
+    print("ACC shape:", acc.shape)
+
+    return eeg, acc
 
 
 def xdf_to_numpy(xdf_file):
@@ -61,7 +63,6 @@ def xdf_to_numpy(xdf_file):
         stream_type = stream['info']['type'][0].lower()  
 
         if stream_type == 'eeg':
-            # Decide which EEG stream it is by name
             if 'obci_eeg1' in stream_name:
                 eeg_1= stream['time_series']
                 eeg_1_ts = stream['time_stamps']
@@ -89,6 +90,7 @@ def plot_eeg_scalp(eeg, timestamps, markers,
                           duration=None,
                           title="EEG with Markers",
                           save_path=None,
+                          alpha=1.0,
                           ax=None):
     """
     eeg: numpy array (samples, channels)
@@ -97,7 +99,6 @@ def plot_eeg_scalp(eeg, timestamps, markers,
     channel_index: which EEG channel to plot
     duration: seconds to plot (None = full recording)
     """
-
     # Shift time to start at 0
     if timestamps is not None:
         time = timestamps - timestamps[0]
@@ -112,27 +113,28 @@ def plot_eeg_scalp(eeg, timestamps, markers,
     if ax is None:
         fig, ax = plt.subplots()
 
-    ax.plot(time, signal)
+    ax.plot(time, signal, alpha=alpha)
 
     # Unique marker labels
     label_color_map = MARKER_COLORS
 
     # Plot markers
-    for m in markers:
-        marker_time = m['time'] - timestamps[0] # shift markers
+    if markers is not None:
+        for m in markers:
+            marker_time = m['time']
 
-        # Only show markers inside the selected window
-        if duration is None or marker_time <= duration:
-            label = m['label']
-            color = label_color_map[label]
+            # Only show markers inside the selected window
+            if duration is None or marker_time <= duration:
+                label = m['label']
+                color = label_color_map[label]
 
-            ax.axvline(marker_time, color=color)
-            ax.text(marker_time,
-                    signal.max(),
-                    label,
-                    rotation=90,
-                    verticalalignment='bottom',
-                    color=color)
+                ax.axvline(marker_time, color=color)
+                ax.text(marker_time,
+                        signal.max(),
+                        label,
+                        rotation=90,
+                        verticalalignment='bottom',
+                        color=color)
 
     # Legend
     for label, color in label_color_map.items():
@@ -143,44 +145,95 @@ def plot_eeg_scalp(eeg, timestamps, markers,
     ax.set_xlabel("Time (s)")
     ax.set_ylabel("Amplitude")
     ax.set_title(f"{title} - Channel: {channel_index}")
-    if ax is None:
-        if save_path is not None:
-            plt.savefig(save_path, dpi=300, bbox_inches='tight')
-        plt.show()
+    if save_path is not None:
+        print("Saving plot to:", save_path)
+        plt.savefig(save_path, dpi=300, bbox_inches='tight')
+    plt.show()
 
 
 def plot_multichannel_scalp(eeg, timestamps, markers,
-                                              channel_indices,
-                                              duration=None,
-                                              title="Multichannel EEG"):
+                           channel_indices,
+                           duration=None,
+                           title="Multichannel EEG",
+                           mode="stacked"):
 
     n_channels = len(channel_indices)
-    fig, axes = plt.subplots(n_channels, 1,
-                             figsize=(12, 2*n_channels),
-                             sharex=True)
 
-    if n_channels == 1:
-        axes = [axes]
+    if mode == "stacked":
+        fig, axes = plt.subplots(n_channels, 1,
+                                 figsize=(12, 2*n_channels),
+                                 sharex=True)
 
-    for i, ch in enumerate(channel_indices):
-        plot_eeg_scalp(
-            eeg=eeg,
-            timestamps=timestamps,
-            markers=markers,
-            channel_index=ch,
-            duration=duration,
-            ax=axes[i]   # 👈 KEY POINT
-        )
+        if n_channels == 1:
+            axes = [axes]
 
-        axes[i].set_ylabel(f"Ch {ch}")
+        for i, ch in enumerate(channel_indices):
+            plot_eeg_scalp(
+                eeg=eeg,
+                timestamps=timestamps,
+                markers=markers,
+                channel_index=ch,
+                duration=duration,
+                ax=axes[i]
+            )
 
-    axes[-1].set_xlabel("Time (s)")
+            axes[i].set_ylabel(f"Ch {ch}")
+
+        axes[-1].set_xlabel("Time (s)")
+
+    elif mode == "overlay":
+        fig, ax = plt.subplots(figsize=(12, 6))
+
+        for ch in channel_indices:
+            plot_eeg_scalp(
+                eeg=eeg,
+                timestamps=timestamps,
+                markers=markers if ch == 0 else None, # plot markers only once
+                channel_index=ch,
+                duration=duration,
+                alpha=0.7,
+                ax=ax
+            )
+
+        ax.set_ylabel("Amplitude")
+        ax.set_xlabel("Time (s)")
+        ax.legend([f"Ch {ch}" for ch in channel_indices])
+
+    else:
+        raise ValueError("mode must be 'stacked' or 'overlay'")
+
     fig.suptitle(title)
-
     plt.tight_layout()
     plt.show()
 
 
+def plot_fft(fft, freqs, channel_indices=0, title="FFT"):
+    """
+    fft: array (channels, freq_bins)
+    freqs: array (freq_bins,)
+    channel_indices: int or list of ints
+    """
+
+    # Ensure list
+    if isinstance(channel_indices, int):
+        channel_indices = [channel_indices]
+
+    plt.figure(figsize=(10, 5))
+
+    for ch in channel_indices:
+        plt.plot(freqs, fft[ch], alpha=0.6, label=f"Ch {ch}")
+
+    plt.xlabel("Frequency (Hz)")
+    plt.ylabel("Amplitude")
+    plt.title(title)
+
+    # Only show legend if multiple channels
+    if len(channel_indices) > 1:
+        plt.legend()
+
+    plt.grid()
+    plt.show()
+    
 def plot_eeg_ear(eeg,
                  fs,
                  markers=None,
@@ -189,20 +242,20 @@ def plot_eeg_ear(eeg,
                  title="EEG Signal",
                  save_path=None):
     """
-    eeg: numpy array (channels, samples)
+    eeg: numpy array (samples, channels)
     fs: sampling frequency (Hz)
-    markers: list of {'time': float, 'label': str} (optional)
+    markers: list of {'time': float, 'label': int}
     channel_index: which channel to plot
     duration: seconds to plot (None = full recording)
     """
 
-    signal = eeg[channel_index]
+    signal = eeg[:, channel_index]
     n_samples = signal.shape[0]
 
-    # Create time vector from sampling rate
+    # Time vector
     time = np.arange(n_samples) / fs
 
-    # Limit duration if requested
+    # Limit duration if needed
     if duration is not None:
         mask = time <= duration
         time = time[mask]
@@ -211,7 +264,7 @@ def plot_eeg_ear(eeg,
     plt.figure()
     plt.plot(time, signal)
 
-    # Plot markers if provided
+    # Plot markers
     if markers is not None:
         label_color_map = MARKER_COLORS
 
@@ -219,20 +272,20 @@ def plot_eeg_ear(eeg,
             marker_time = m['time']
 
             if duration is None or marker_time <= duration:
-                label = m['label']
-                color = label_color_map[label]
+                label = int(m['label'])
+                color = label_color_map.get(label, "black")
 
                 plt.axvline(marker_time, color=color)
                 plt.text(marker_time,
-                         signal.max(),
-                         label,
+                         np.max(signal),
+                         str(label),
                          rotation=90,
                          verticalalignment='bottom',
                          color=color)
 
         # Legend
         for label, color in label_color_map.items():
-            plt.plot([], [], color=color, label=label)
+            plt.plot([], [], color=color, label=str(label))
 
         plt.legend()
 
@@ -242,29 +295,5 @@ def plot_eeg_ear(eeg,
 
     if save_path is not None:
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
+
     plt.show()
-
-
-if __name__ == '__main__':
-    # convert data from xdf to numpy and plot
-    # xdf data has timestamps
-
-    channel_idx = 0
-    if scalp:
-        eeg_1, eeg_2, eeg_3, eeg_1_ts, eeg_2_ts, eeg_3_ts, markers = xdf_to_numpy(xdf_file=xdf_file)
-        plot_eeg_scalp(eeg=eeg_1, 
-                                timestamps=eeg_1_ts, 
-                                markers=markers, 
-                                channel_index=channel_idx, 
-                                duration=None,
-                                title="Scalp EEG with Markers",
-                                save_path=f"output/plots/scalp_eeg_{participant_id}.png")
-    if ear:
-        # whilst edf data assumes fixed sampling rate, so time can be reconstructed
-        eeg_1 = edf_to_numpy(edf_file=edf_file)
-        plot_eeg_ear(eeg=eeg_1, 
-                    fs=250, 
-                    channel_index=channel_idx, 
-                    title="Ear EEG",
-                    save_path=f"output/plots/ear_eeg_{participant_id}.png")
-    
