@@ -1,5 +1,6 @@
 import warnings
-from src.segmentation import run_dataset_builder
+import src.preprocessing.run_preprocessing as run_preprocessing
+import src.segmentation.run_dataset_builder as run_dataset_builder
 import src.experiment.run_experiment as run_experiment
 import src.visualization.run_plots as run_plots
 warnings.filterwarnings("ignore")
@@ -33,6 +34,7 @@ if __name__ == "__main__":
 
         elif mode == "4":
             print("Mode 4: Preprocess Data")
+            run_preprocessing.preprocessing_menu()
             
         elif mode == "5":
             print("Mode 5: Exit")

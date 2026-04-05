@@ -33,6 +33,8 @@ CONFIG = {
 
     "paths": {
         "csv_folder": "output/experiment_labels"
-    }
+    },
+
+    "type_series": ["raw", "filtered"]
 
 }

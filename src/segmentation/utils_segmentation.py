@@ -53,6 +53,7 @@ def load_labels(file_path):
 def align_ear_scalp(ear_eeg, eeg_1, eeg_1_ts, markers, ear_init_ts):
     """ To align data we will crop the eeg data"""
     print("Aligning ear and scalp data...")
+    scalp_cropped, scalp_time, ear_cropped, ear_time, markers_shifted = None, None, None, None, None
     # scalp: keep window starting at marker 1 to last marker (= with duration = t1-tend)
     # scalp markers data = 1. start exp 2. open eyes 3..... tend. last marker (more bad data might come after)
     m1 = markers[1]
@@ -60,17 +61,19 @@ def align_ear_scalp(ear_eeg, eeg_1, eeg_1_ts, markers, ear_init_ts):
     t1 = float(m1["time"])
     tend = float(mend["time"])
     print(f"window time: {t1:.2f}s to {tend:.2f}s, total duration: {tend-t1:.2f}s")
-    scalp_cropped, scalp_time, markers_shifted = crop_window_scalp(eeg=eeg_1, ts=eeg_1_ts, markers=markers, start_time=t1, window_size=tend-t1)
-    #plot_eeg_scalp(eeg=scalp_cropped, timestamps=scalp_time, markers=markers_shifted, channel_index=0, save_path=f"output/plots/test_scalp_init_crop.png")
+    if eeg_1 is not None:
+        scalp_cropped, scalp_time, markers_shifted = crop_window_scalp(eeg=eeg_1, ts=eeg_1_ts, markers=markers, start_time=t1, window_size=tend-t1)
+        #plot_eeg_scalp(eeg=scalp_cropped, timestamps=scalp_time, markers=markers_shifted, channel_index=0, save_path=f"output/plots/test_scalp_init_crop.png")
     
     # ear: keep window from experiment start (manual annotated time) and duration = (duration of experiment = same as scalp)
     #plot_eeg_ear(ear_eeg, 250, markers= None, channel_index=0, save_path=f"output/plots/test_ear_init_raw.png")
-    ear_cropped, ear_time = crop_window_ear(ear_eeg, fs=250, start_time=ear_init_ts, window_size=tend-t1)
-    #plot_eeg_ear(ear_cropped, 250, markers= markers_shifted, channel_index=0, save_path=f"output/plots/test_ear_init_crop.png")
+    if ear_eeg is not None:
+        ear_cropped, ear_time = crop_window_ear(ear_eeg, fs=250, start_time=ear_init_ts, window_size=tend-t1)
+        #plot_eeg_ear(ear_cropped, 250, markers= markers_shifted, channel_index=0, save_path=f"output/plots/test_ear_init_crop.png")
     
     return scalp_cropped, scalp_time, ear_cropped, ear_time, markers_shifted
 
-def create_dataset(ear_eeg, scalp, scalp_ts, markers):
+def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series):
     print("Creating dataset...")
     X_scalp, y_scalp = [], []
     X_ear, y_ear = [], []
@@ -79,13 +82,10 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers):
     for i in range(len(markers) - 1):
         m0 = markers[i]
         m1 = markers[i + 1]
-        print(f"Processing segment {i+1}, marker {m0['label']}")
-
 
         t0 = float(m0["time"])
         t1 = float(m1["time"])
         label = int(m0["label"])
-        print(f"Segment time: {t0:.2f}s to {t1:.2f}s, label: {label}")
         # skip invalid segments
         if t1 <= t0:
             print(f"Skipping segment {i+1} due to non-positive duration.")  
@@ -93,26 +93,28 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers):
         
 
         # SCALP SEGMENT
-        scalp_seg, _, markers_sh = crop_window_scalp(
-            eeg=scalp,
-            ts=scalp_ts,
-            markers=markers,
-            start_time=t0,
-            window_size=t1-t0
-        )
-        X_scalp.append(scalp_seg)
-        y_scalp.append(label)
+        if scalp is not None:
+            scalp_seg, _, markers_sh = crop_window_scalp(
+                eeg=scalp,
+                ts=scalp_ts,
+                markers=markers,
+                start_time=t0,
+                window_size=t1-t0
+            )
+            X_scalp.append(scalp_seg)
+            y_scalp.append(label)
 
         # EAR SEGMENT
-        ear_seg, _ = crop_window_ear(
-            eeg=ear_eeg,
-            fs=250,
-            start_time=t0,
-            window_size=t1-t0
-        )
-        X_ear.append(ear_seg)
-        y_ear.append(label)
-        plot_eeg_ear(ear_seg, 250, markers=markers_sh, channel_index=0, save_path=f"output/plots/test_ear_segment_{i+1}.png")
+        if ear_eeg is not None:
+            ear_seg, _ = crop_window_ear(
+                eeg=ear_eeg,
+                fs=250,
+                start_time=t0,
+                window_size=t1-t0
+            )
+            X_ear.append(ear_seg)
+            y_ear.append(label)
+            #plot_eeg_ear(ear_seg, 250, markers=markers_sh, channel_index=0, save_path=f"output/plots/test_ear_segment_{i+1}.png")
 
 
     print("Final dataset:")
@@ -122,10 +124,12 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers):
     print("y_ear shape:", len(y_ear))
 
     # Save to disk. use dtype=oject because samples have different sizes
-    X_scalp = np.array(X_scalp, dtype=object)
-    y_scalp = np.array(y_scalp)
-    np.savez("data/dataset/dataset.npz", X_scalp=X_scalp, y_scalp=y_scalp)
+    if scalp is not None:
+        X_scalp = np.array(X_scalp, dtype=object)
+        y_scalp = np.array(y_scalp)
+        np.savez(f"data/dataset/dataset_{type_series}.npz", X_scalp=X_scalp, y_scalp=y_scalp)
     
-    X_ear = np.array(X_ear, dtype=object)
-    y_ear = np.array(y_ear)     
-    np.savez("data/dataset/dataset_ear.npz", X_ear=X_ear, y_ear=y_ear)
+    if ear_eeg is not None:
+        X_ear = np.array(X_ear, dtype=object)
+        y_ear = np.array(y_ear)     
+        np.savez("data/dataset/dataset_ear.npz", X_ear=X_ear, y_ear=y_ear)

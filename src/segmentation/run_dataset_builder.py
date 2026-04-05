@@ -1,6 +1,6 @@
-
 import os
 import numpy as np
+from src.experiment.config_exp import CONFIG
 from src.segmentation.utils_segmentation import align_ear_scalp, create_dataset, load_labels
 from src.visualization.load_plot_data import edf_to_numpy, xdf_to_numpy
 
@@ -39,7 +39,20 @@ def dataset_builder_menu():
     eeg_1, eeg_2, eeg_3, eeg_1_ts, eeg_2_ts, eeg_3_ts, markers = xdf_to_numpy(xdf_file=scalp_path)
     ear_eeg, ear_acc = edf_to_numpy(edf_file=ear_path)
 
+    eeg = [eeg_1, eeg_2]
+    eeg_ts = [eeg_1_ts, eeg_2_ts]
     #labels = load_labels(labels_path)
     #print("Labels loaded:", labels)
-    scalp_cropped, scalp_time, ear_cropped, ear_time, markers_shifted = align_ear_scalp(ear_eeg, eeg_1, eeg_1_ts, markers, ear_init_ts)
-    create_dataset(ear_cropped, scalp_cropped, scalp_time, markers_shifted)
+
+    for i in list(range(len(eeg))):
+        scalp_cropped, scalp_time, ear_cropped, _, markers_shifted = align_ear_scalp(
+            ear_eeg if i == 0 else None,
+            eeg[i], 
+            eeg_ts[i], 
+            markers, 
+            ear_init_ts)
+        create_dataset(ear_cropped, 
+                       scalp_cropped, 
+                       scalp_time, 
+                       markers_shifted, 
+                       CONFIG["type_series"][i])
