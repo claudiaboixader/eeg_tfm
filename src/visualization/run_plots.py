@@ -45,14 +45,14 @@ def visualization_menu():
         print(markers)
         if mode == "1":
             print("Mode 1: Plot Scalp Data")
-            scalp_menu(eeg_1, eeg_2, eeg_3, eeg_1_ts, eeg_2_ts, eeg_3_ts, markers)
+            scalp_menu(eeg_1, eeg_2, eeg_3, eeg_1_ts, eeg_2_ts, eeg_3_ts, markers, participant_id)
         elif mode == "2":
             print("Mode 2: Plot Ear Data")
             # ear_menu(eeg_1)
         else:
             print("Invalid input. Please enter a number between 1 and 4.")
 
-def scalp_menu(eeg_1, eeg_2, eeg_3, eeg_1_ts, eeg_2_ts, eeg_3_ts, markers):
+def scalp_menu(eeg_1, eeg_2, eeg_3, eeg_1_ts, eeg_2_ts, eeg_3_ts, markers, participant_id):
     print("\n--------------------------------------------------")
     print("\tYou have selected to plot scalp data")
     print("--------------------------------------------------\n")
@@ -70,20 +70,20 @@ def scalp_menu(eeg_1, eeg_2, eeg_3, eeg_1_ts, eeg_2_ts, eeg_3_ts, markers):
 
         if mode == "1":
             print("Mode 1: Plot Raw Data")
-            raw_filtered_fft_menu(eeg_1, eeg_1_ts, markers)
+            raw_filtered_fft_menu(eeg_1, eeg_1_ts, markers, participant_id+"_raw")
         elif mode == "2":
             print("Mode 2: Plot Filtered Data")
-            raw_filtered_fft_menu(eeg_2, eeg_2_ts, markers)
+            raw_filtered_fft_menu(eeg_2, eeg_2_ts, markers, participant_id+"_filtered")
         elif mode == "3":
             print("Mode 3: FFT Analysis")
-            raw_filtered_fft_menu(eeg_3, eeg_3_ts, markers, fft_=True)
+            raw_filtered_fft_menu(eeg_3, eeg_3_ts, markers, participant_id+"_fft", fft_=True)
         elif mode == "4":
             print("Mode 4: Go Back")
             break
         else:
             print("Invalid input. Please enter a number between 1 and 4.")
     
-def raw_filtered_fft_menu(eeg, timestamps, markers, fft_=False):
+def raw_filtered_fft_menu(eeg, timestamps, markers, file_name, fft_=False):
     print("\n--------------------------------------------------")
     if not fft_:
         print("\tYou have selected to plot raw or filtered data")
@@ -118,7 +118,7 @@ def raw_filtered_fft_menu(eeg, timestamps, markers, fft_=False):
                 continue
             if not fft_:
                 print(f"Plotting scalp EEG for channels {channel_idxs}")
-                plot_multichannel_scalp(eeg, timestamps, markers, channel_idxs, mode="stacked")
+                plot_multichannel_scalp(eeg, timestamps, markers, channel_idxs, mode="stacked", save_path=f"output/plots/scalp/{file_name}_ch_{'_'.join(map(str, channel_idxs))}.png")
             else:
                 print(f"Plotting FFT for channels {channel_idxs}")
                 #plot_fft(np.fft.fft(eeg[:, channel_idxs], axis=0), freqs=np.fft.fftfreq(eeg.shape[0], d=(timestamps[1]-timestamps[0])), channel_indices=channel_idxs)
@@ -126,11 +126,11 @@ def raw_filtered_fft_menu(eeg, timestamps, markers, fft_=False):
 
         elif mode == "2":
             print("Mode 2: Plot All Channels")
-            plot_multichannel_scalp(eeg, timestamps, markers, [i for i in range(eeg.shape[1])], mode="stacked")
+            plot_multichannel_scalp(eeg, timestamps, markers, [i for i in range(eeg.shape[1])], mode="stacked", save_path=f"output/plots/scalp/{file_name}_all_channels.png")
         
         elif mode == "3":
             print("Mode 3: Plot All Channels Overlayed")
-            plot_multichannel_scalp(eeg, timestamps, markers, [i for i in range(eeg.shape[1])], mode="overlay")
+            plot_multichannel_scalp(eeg, timestamps, markers, [i for i in range(eeg.shape[1])], mode="overlay", save_path=f"output/plots/scalp/{file_name}_overlay.png")
         
         elif mode == "4" and fft_:
             print("Mode 4: Plot Average Spectrum")

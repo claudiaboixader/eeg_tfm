@@ -50,6 +50,9 @@ def run(participant_id):
 
     stimuli["start"].draw()
     win.flip()
+
+    keys = event.waitKeys(keyList=['space', 'escape'])
+
     marker = CONFIG["markers"]["start_finish"]
     send_marker(outlet, marker)
     append_csv(
@@ -59,10 +62,14 @@ def run(participant_id):
         "start",
         CONFIG["markers"]["start_finish"]
     )
-    keys = event.waitKeys(keyList=['space', 'escape'])
     if 'escape' in keys:
         win.close()
         core.quit()
+
+    stimuli["fixation"].draw()
+    sounds["change"].play()
+    win.flip()
+    wait(CONFIG, "fixation_time", win)
 
     # run eyes sequence
     run_eyes_sequence(CONFIG, win, stimuli, outlet, csv_file_name)
@@ -75,14 +82,20 @@ def run(participant_id):
             stimuli["fixation"].draw()
             sounds["change"].play()
             win.flip()
+            send_marker(outlet, CONFIG["markers"]["rest"])
+            append_csv(
+                csv_file_name,
+                block,
+                trial,
+                "rest",
+                CONFIG["markers"]["rest"]
+            )
             wait(CONFIG, "fixation_time", win)
 
             stimuli[direction].draw()
             sounds["change"].play()
             win.flip()
-            marker = CONFIG["markers"][direction]
-            send_marker(outlet, marker)
-
+            send_marker(outlet, CONFIG["markers"][direction])
             append_csv(
                 csv_file_name,
                 block,
@@ -118,4 +131,4 @@ def run(participant_id):
         CONFIG["markers"]["start_finish"]
     )
     win.close()
-    core.quit()
+    core.quit() 

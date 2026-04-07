@@ -55,4 +55,5 @@ def dataset_builder_menu():
                        scalp_cropped, 
                        scalp_time, 
                        markers_shifted, 
-                       CONFIG["type_series"][i])
+                       CONFIG["type_series"][i],
+                       participant_id)

@@ -41,7 +41,6 @@ def crop_window_ear(eeg, fs, start_time, window_size):
         raise ValueError("Window exceeds signal length.")
 
     cropped = eeg[start_sample:end_sample, :]
-    print(f"cropped: {cropped.shape}")
     time = np.arange(cropped.shape[0]) / fs
 
     return cropped, time
@@ -54,8 +53,8 @@ def align_ear_scalp(ear_eeg, eeg_1, eeg_1_ts, markers, ear_init_ts):
     """ To align data we will crop the eeg data"""
     print("Aligning ear and scalp data...")
     scalp_cropped, scalp_time, ear_cropped, ear_time, markers_shifted = None, None, None, None, None
-    # scalp: keep window starting at marker 1 to last marker (= with duration = t1-tend)
-    # scalp markers data = 1. start exp 2. open eyes 3..... tend. last marker (more bad data might come after)
+    # scalp: keep window starting at marker 1 to last marker (= with duration = tend-t1)
+    # scalp markers data --> 1. start exp 2. open eyes 3..... tend. last marker (more bad data might come after)
     m1 = markers[1]
     mend = markers[-1]
     t1 = float(m1["time"])
@@ -73,7 +72,7 @@ def align_ear_scalp(ear_eeg, eeg_1, eeg_1_ts, markers, ear_init_ts):
     
     return scalp_cropped, scalp_time, ear_cropped, ear_time, markers_shifted
 
-def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series):
+def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_id):
     print("Creating dataset...")
     X_scalp, y_scalp = [], []
     X_ear, y_ear = [], []
@@ -103,6 +102,7 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series):
             )
             X_scalp.append(scalp_seg)
             y_scalp.append(label)
+            plot_eeg_scalp(scalp_seg, scalp_ts, markers=markers_sh, channel_index=0, save_path=f"output/plots/scalp/{participant_id}_{type_series}_segment_{i+1}.png")
 
         # EAR SEGMENT
         if ear_eeg is not None:
@@ -114,7 +114,7 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series):
             )
             X_ear.append(ear_seg)
             y_ear.append(label)
-            #plot_eeg_ear(ear_seg, 250, markers=markers_sh, channel_index=0, save_path=f"output/plots/test_ear_segment_{i+1}.png")
+            #plot_eeg_ear(ear_seg, 250, markers=markers_sh, channel_index=0, save_path=f"output/plots/ear/{participant_id}_segment_{i+1}.png")
 
 
     print("Final dataset:")

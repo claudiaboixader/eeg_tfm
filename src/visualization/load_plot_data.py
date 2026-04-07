@@ -86,7 +86,7 @@ def xdf_to_numpy(xdf_file):
 
 
 def plot_eeg_scalp(eeg, timestamps, markers,
-                          channel_index=0,
+                          channel_index,
                           duration=None,
                           title="EEG with Markers",
                           save_path=None,
@@ -121,7 +121,7 @@ def plot_eeg_scalp(eeg, timestamps, markers,
     # Plot markers
     if markers is not None:
         for m in markers:
-            marker_time = m['time']
+            marker_time = m['time'] - timestamps[0] # shift markers
 
             # Only show markers inside the selected window
             if duration is None or marker_time <= duration:
@@ -145,17 +145,18 @@ def plot_eeg_scalp(eeg, timestamps, markers,
     ax.set_xlabel("Time (s)")
     ax.set_ylabel("Amplitude")
     ax.set_title(f"{title} - Channel: {channel_index}")
-    if save_path is not None:
-        print("Saving plot to:", save_path)
-        plt.savefig(save_path, dpi=300, bbox_inches='tight')
-    plt.show()
+    if ax is None:
+        if save_path is not None:
+            plt.savefig(save_path, dpi=300, bbox_inches='tight')
+        plt.show()
 
 
 def plot_multichannel_scalp(eeg, timestamps, markers,
                            channel_indices,
                            duration=None,
                            title="Multichannel EEG",
-                           mode="stacked"):
+                           mode="stacked",
+                           save_path=None):
 
     n_channels = len(channel_indices)
 
@@ -166,7 +167,6 @@ def plot_multichannel_scalp(eeg, timestamps, markers,
 
         if n_channels == 1:
             axes = [axes]
-
         for i, ch in enumerate(channel_indices):
             plot_eeg_scalp(
                 eeg=eeg,
@@ -201,11 +201,9 @@ def plot_multichannel_scalp(eeg, timestamps, markers,
 
     else:
         raise ValueError("mode must be 'stacked' or 'overlay'")
-
-    fig.suptitle(title)
-    plt.tight_layout()
+    if save_path is not None:
+        plt.savefig(save_path, dpi=300, bbox_inches='tight')
     plt.show()
-
 
 def plot_fft(fft, freqs, channel_indices=0, title="FFT"):
     """
