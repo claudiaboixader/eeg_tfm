@@ -2,7 +2,6 @@ import pyxdf
 import pyedflib
 import numpy as np
 import matplotlib.pyplot as plt
-from scipy import signal
 
 # Path to your files
 participant_id = "sub01_t1_test"
@@ -295,3 +294,33 @@ def plot_eeg_ear(eeg,
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
 
     plt.show()
+
+
+def plot_segment_data(data, segment_number, dataset_name):
+    X = data[data.files[0]] # shape (n_samples, n_channels, n_timepoints)
+    y = data[data.files[1]] # shape (n_samples,)  
+
+    label_indices = np.where(y == int(segment_number))[0]
+
+    if len(label_indices) == 0:
+        print(f"No segments found with label {segment_number}")
+        return
+    segment_idx = label_indices[0]
+    if segment_idx < 0 or segment_idx >= X.shape[0]:
+        print(f"Invalid segment number. Please enter a number between 1 and {X.shape[0]}.")
+        return    
+    print(f"Plotting segment {segment_number} from dataset {dataset_name}...")
+    
+    # Time axis (assuming 250 Hz sampling rate)
+    fs = 250
+    timestamps = np.arange(X[segment_idx].shape[0]) / fs
+
+    plot_multichannel_scalp(
+        X[segment_idx],
+        timestamps=timestamps,
+        markers=None,
+        channel_indices=list(range(X[segment_idx].shape[1])),
+        title=f"{dataset_name} - Segment {segment_number}",
+        mode="stacked",
+        save_path=f"output/plots/{dataset_name.split('/')[-1]}_segment_{segment_number}.png"
+    )

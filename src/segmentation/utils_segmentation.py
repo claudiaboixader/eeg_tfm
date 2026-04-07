@@ -102,7 +102,7 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_i
             )
             X_scalp.append(scalp_seg)
             y_scalp.append(label)
-            plot_eeg_scalp(scalp_seg, scalp_ts, markers=markers_sh, channel_index=0, save_path=f"output/plots/scalp/{participant_id}_{type_series}_segment_{i+1}.png")
+            #plot_eeg_scalp(scalp_seg, scalp_ts, markers=markers_sh, channel_index=0, save_path=f"output/plots/scalp/{participant_id}_{type_series}_segment_{i+1}.png")
 
         # EAR SEGMENT
         if ear_eeg is not None:

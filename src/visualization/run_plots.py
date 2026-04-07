@@ -1,7 +1,7 @@
 
 from scipy import fft
 import numpy as np
-from src.visualization.load_plot_data import edf_to_numpy, plot_multichannel_scalp, plot_fft, xdf_to_numpy
+from src.visualization.load_plot_data import edf_to_numpy, plot_multichannel_scalp, plot_fft, plot_segment_data, xdf_to_numpy
 import os
 
 def visualization_menu():
@@ -12,15 +12,16 @@ def visualization_menu():
     while True:
         print("\nType the number of the mode to be executed:\n")
         print("\t1) Plot Scalp Data\n\t2) Plot Ear Data")
-        print("\t3) Go Back")
+        print("\t3) Plot dataset segments")
+        print("\t4) Go Back")
         mode = input("\nChoose a mode: ")
 
-        if mode not in ["1", "2", "3"]:
-            print("Invalid input. Please enter a number between 1 and 5.")
+        if mode not in ["1", "2", "3", "4"]:
+            print("Invalid input. Please enter a number between 1 and 4.")
             continue
 
-        if mode == "3":
-            print("Mode 3: Go Back")
+        if mode == "4":
+            print("Mode 4: Go Back")
             break
 
         while not existing_participant:
@@ -42,13 +43,15 @@ def visualization_menu():
 
         eeg_1, eeg_2, eeg_3, eeg_1_ts, eeg_2_ts, eeg_3_ts, markers = xdf_to_numpy(xdf_file=scalp_path)
         # eeg, acc = edf_to_numpy(edf_file=ear_path)
-        print(markers)
         if mode == "1":
             print("Mode 1: Plot Scalp Data")
             scalp_menu(eeg_1, eeg_2, eeg_3, eeg_1_ts, eeg_2_ts, eeg_3_ts, markers, participant_id)
         elif mode == "2":
             print("Mode 2: Plot Ear Data")
             # ear_menu(eeg_1)
+        elif mode == "3":
+            print("Mode 3: Plot dataset segments")
+            dataset_segments_menu()
         else:
             print("Invalid input. Please enter a number between 1 and 4.")
 
@@ -145,3 +148,28 @@ def raw_filtered_fft_menu(eeg, timestamps, markers, file_name, fft_=False):
 
 def ear_menu():
     print("placement for ear menu")
+
+def dataset_segments_menu():
+    print("\n--------------------------------------------------")
+    print("\tYou have selected to plot dataset segments")
+    print("--------------------------------------------------\n")
+    while True:
+        print("\nType the name of the dataset:\n")
+        dataset_name = input("Dataset name (e.g., dataset/dataset_raw): ")
+        dataset_path = f"data/{dataset_name}.npz"
+
+        if not os.path.exists(dataset_path):
+            print("File not found. Please check the dataset name and try again.")
+            continue
+
+        print("\nType the number of the segment to plot (available options: 50, 51, 1, 2, 200):\n")
+        segment_number = input("Segment number: ")
+    
+        if segment_number not in ["50", "51", "1", "2", "200"]:
+            print("Invalid input. Please enter a valid segment number (50, 51, 1, 2, 200).")
+            continue
+
+        data = np.load(dataset_path, allow_pickle=True)
+        
+        plot_segment_data(data, segment_number, dataset_name)
+        break
