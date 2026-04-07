@@ -127,9 +127,9 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_i
     if scalp is not None:
         X_scalp = np.array(X_scalp, dtype=object)
         y_scalp = np.array(y_scalp)
-        np.savez(f"data/dataset/dataset_{type_series}.npz", X_scalp=X_scalp, y_scalp=y_scalp)
+        np.savez(f"data/dataset/{participant_id}_{type_series}.npz", X_scalp=X_scalp, y_scalp=y_scalp)
     
     if ear_eeg is not None:
         X_ear = np.array(X_ear, dtype=object)
         y_ear = np.array(y_ear)     
-        np.savez("data/dataset/dataset_ear.npz", X_ear=X_ear, y_ear=y_ear)
+        np.savez(f"data/dataset/{participant_id}_ear.npz", X_ear=X_ear, y_ear=y_ear)
