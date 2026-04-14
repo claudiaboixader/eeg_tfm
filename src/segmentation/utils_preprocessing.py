@@ -70,7 +70,7 @@ def stft_spectrogram(segment, fs=250, window_size=64, overlap=50):
 
 def extract_band_spectrogram(Sxx, f, band_low, band_high):
     idx = np.where((f >= band_low) & (f <= band_high))[0]
-    return Sxx[:, idx]
+    return Sxx[:, idx] # or Sxx[idx, :] depending on how you want to slice it
 
 def resize_spectrogram(spec, target_shape):
     return resize(spec, target_shape, mode='reflect', anti_aliasing=True)
