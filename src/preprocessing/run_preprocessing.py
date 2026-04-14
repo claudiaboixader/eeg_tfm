@@ -1,26 +1,18 @@
 import numpy as np
 import os
+from src.preprocessing.config_preprocessing import CONFIG_PREPROCESSING
 from src.experiment.config_exp import CONFIG
 from src.preprocessing.utils_preprocessing import filter_labels, trim_signals
 
 def preprocessing_menu():
     print("Preprocessing data...")
-    existing_dataset = False
-    while not existing_dataset: 
-        dataset_id = input("Type the dataset you want to use: ")
-        
-        if not isinstance(dataset_id, str):
-            print("Invalid format. Use a string value.")
-            continue
+    
+    # define path
+    dataset_path = CONFIG_PREPROCESSING['dataset_path']
 
-        # define paths
-        dataset_path = f"data/dataset/dataset_{dataset_id}.npz"
-
-        if not os.path.exists(dataset_path):
-            print("File not found. Please check the dataset ID and try again.")
-            continue
-        else:
-            existing_dataset = True
+    if not os.path.exists(dataset_path):
+        print("File not found. Please check the dataset path")
+        return
 
     # READ dataset
     data = np.load(dataset_path, allow_pickle=True)
@@ -29,19 +21,21 @@ def preprocessing_menu():
     y = data[data.files[1]]
 
     # KEEP LABELS: keep only right/left hand
-    labels_to_keep = [
-        CONFIG['markers']['right'],
-        CONFIG['markers']['left']
-    ]    
-    X_filtered, y_filtered = filter_labels(X, y, labels_to_keep)
+    if CONFIG_PREPROCESSING['labels_to_keep'] is not None:
+        labels_to_keep = [CONFIG['markers'][label] for label in CONFIG_PREPROCESSING['labels_to_keep']] 
+        X, y, = filter_labels(X, y, labels_to_keep)
 
-    # TRIM SIGNALS discard first second of each and standarize duration to 4 s
-    dicarded_time = 1 # stimulus duration is 5 s
-    X_trimmed = trim_signals(X_filtered,
-                             target_duration=int(CONFIG['timing']['stim_time'])-dicarded_time, 
-                             sampling_rate=250)
-    
+    # TRIM SIGNALS discard first second of each and standarize duration
+    # standarization is done by discrding init miliseconds
+    if CONFIG_PREPROCESSING['discarded_time'] is not None:
+        discarded_time = CONFIG_PREPROCESSING['discarded_time']
+        X = trim_signals(X,
+                        target_duration=int(CONFIG_PREPROCESSING['total_stim_time']) - discarded_time,
+                        sampling_rate=250)
+
+
     # preprocessed dataset
-    preprocessed_path = f"data/processed/trimmed_{dataset_id}.npz"
-    np.savez(preprocessed_path, X=X_trimmed, y=y_filtered)
-    print(f"Preprocessed dataset saved at: {preprocessed_path}")
+    if CONFIG_PREPROCESSING['save_path'] is not None:
+        preprocessed_path = CONFIG_PREPROCESSING['save_path']
+        np.savez(preprocessed_path, X=X, y=y)
+        print(f"Preprocessed dataset saved at: {preprocessed_path}")

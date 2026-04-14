@@ -7,7 +7,7 @@ CONFIG = {
     },
 
     "experiment": {
-        "n_trials": 4, # better if it is even, 30
+        "n_trials": 10, # better if it is even, 30
         "n_blocks": 2 # 3
     },
 

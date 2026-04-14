@@ -4,11 +4,19 @@ from src.visualization.load_plot_data import edf_to_numpy, plot_multichannel_sca
 import numpy as np
 
 # ---- Load data ----
-participant_id = "sub01_t1_test"
-xdf_file = f"data/raw/scalp/{participant_id}.xdf"
+participant_id = "sub00_filtered_mi"
+dataset = f"data/processed/{participant_id}.npz"
 
-eeg_1, eeg_2, eeg_3, eeg_1_ts, eeg_2_ts, eeg_3_ts, markers = xdf_to_numpy(xdf_file)
+data = np.load(dataset, allow_pickle=True)
+print(data.files)
+X = data["X"]
+y = data["y"]
 
-# ---- TEST EEG PLOT ----
-plt.imshow(eeg_3.T, aspect='auto', origin='lower')
-plt.show()
+# print dataset information
+print(f"Dataset: {dataset}")  
+# channels, timestamps, samples  
+print(f"Sample {0}: Channels: {X[0].shape}")
+print(f"X shape: {X.shape}") 
+print(f"y shape: {y.shape}")
+print(f"Unique labels / samples per label: {np.unique(y, return_counts=True)}")
+#print(f"Duration of each sample: {X.shape[1] / 250} seconds")

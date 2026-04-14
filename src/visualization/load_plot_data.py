@@ -307,8 +307,8 @@ def plot_segment_data(data, segment_number, dataset_name):
         return
     segment_idx = label_indices[0]
     if segment_idx < 0 or segment_idx >= X.shape[0]:
-        print(f"Invalid segment number. Please enter a number between 1 and {X.shape[0]}.")
-        return    
+        print(f"Invalid segment number: {segment_number}. Must be between 0 and {X.shape[0]-1}")
+        return
     print(f"Plotting segment {segment_number} from dataset {dataset_name}...")
     
     # Time axis (assuming 250 Hz sampling rate)

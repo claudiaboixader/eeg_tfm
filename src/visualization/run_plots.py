@@ -23,6 +23,10 @@ def visualization_menu():
         if mode == "4":
             print("Mode 4: Go Back")
             break
+        elif mode == "3":
+            print("Mode 3: Plot dataset segments")
+            dataset_segments_menu()
+            break
 
         while not existing_participant:
             participant_id = input("Type the participant ID sub<subject_number>_t<trail_number>_d<day_number> (e.g., sub01_t1_d1): ")
@@ -49,9 +53,6 @@ def visualization_menu():
         elif mode == "2":
             print("Mode 2: Plot Ear Data")
             # ear_menu(eeg_1)
-        elif mode == "3":
-            print("Mode 3: Plot dataset segments")
-            dataset_segments_menu()
         else:
             print("Invalid input. Please enter a number between 1 and 4.")
 

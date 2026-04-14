@@ -1,7 +1,8 @@
 import os
 import numpy as np
+from src.segmentation.preprocessing import filtering_pipeline
 from src.experiment.config_exp import CONFIG
-from src.segmentation.utils_segmentation import align_ear_scalp, create_dataset, load_labels
+from src.segmentation.utils_segmentation import align_ear_scalp, butter_bandpass_filter, create_dataset, load_labels
 from src.visualization.load_plot_data import edf_to_numpy, xdf_to_numpy
 
 def dataset_builder_menu():
@@ -44,6 +45,14 @@ def dataset_builder_menu():
     #labels = load_labels(labels_path)
     #print("Labels loaded:", labels)
 
+    while True:
+        filter_data = input("Do you want to apply filtering to the data? (y/n): ").lower()
+        if filter_data not in ['y', 'n']:
+            print("Invalid input. Please enter 'y' for yes or 'n' for no.")
+        else:
+            break
+
+    # align data and create dataset
     for i in list(range(len(eeg))):
         scalp_cropped, scalp_time, ear_cropped, _, markers_shifted = align_ear_scalp(
             ear_eeg if i == 0 else None,
@@ -51,7 +60,23 @@ def dataset_builder_menu():
             eeg_ts[i], 
             markers, 
             ear_init_ts)
-        create_dataset(ear_cropped, 
+        
+        # filter ear data only once (if i == 0)
+        # filter scalp data always (if filter_data = 'y')
+        fs = 250
+        lowcut = 1
+        highcut = 50
+        order = 6
+        if filter_data == 'y' and i == 0:
+            # Apply filtering to ear_cropped here
+            print("Filtering applied to cropped ear data.")
+            ear_cropped = butter_bandpass_filter(ear_cropped, fs, lowcut, highcut, order)
+        
+        if filter_data == 'y':
+            print("Filtering applied to cropped scalp data.")
+            scalp_cropped = butter_bandpass_filter(scalp_cropped, fs, lowcut, highcut, order)
+        
+        create_dataset(ear_cropped if i == 0 else None, 
                        scalp_cropped, 
                        scalp_time, 
                        markers_shifted, 

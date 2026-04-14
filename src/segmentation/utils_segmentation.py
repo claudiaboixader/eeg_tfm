@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
 from src.visualization.load_plot_data import plot_eeg_ear, plot_eeg_scalp
+from scipy.signal import butter, sosfiltfilt, lfilter
 
 def crop_window_scalp(eeg, ts, markers, start_time=0, window_size=None):
     start_idx = np.searchsorted(ts, start_time)
@@ -133,3 +134,13 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_i
         X_ear = np.array(X_ear, dtype=object)
         y_ear = np.array(y_ear)     
         np.savez(f"data/dataset/{participant_id}_ear.npz", X_ear=X_ear, y_ear=y_ear)
+
+def butter_bandpass_filter(data, fs=250, lowcut=1, highcut=50, order=6):
+    nyquist = fs / 2
+
+    low = lowcut / nyquist
+    high = highcut / nyquist
+
+    sos = butter(order, [low, high], btype='band', output='sos')
+
+    return sosfiltfilt(sos, data, axis=0)
