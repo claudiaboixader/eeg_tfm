@@ -1,3 +1,4 @@
+"""
 import numpy as np
 import pandas as pd
 from src.visualization.load_plot_data import plot_eeg_ear, plot_eeg_scalp
@@ -51,7 +52,6 @@ def load_labels(file_path):
     return df["marker"].tolist()
 
 def align_ear_scalp(ear_eeg, eeg_1, eeg_1_ts, markers, ear_init_ts):
-    """ To align data we will crop the eeg data"""
     print("Aligning ear and scalp data...")
     scalp_cropped, scalp_time, ear_cropped, ear_time, markers_shifted = None, None, None, None, None
     # scalp: keep window starting at marker 1 to last marker (= with duration = tend-t1)
@@ -144,3 +144,5 @@ def butter_bandpass_filter(data, fs=250, lowcut=1, highcut=50, order=6):
     sos = butter(order, [low, high], btype='band', output='sos')
 
     return sosfiltfilt(sos, data, axis=0)
+
+"""

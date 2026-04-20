@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+from experiment.config_exp import CONFIG
 from src.visualization.load_plot_data import plot_eeg_ear, plot_eeg_scalp
 from scipy.signal import butter, sosfiltfilt, lfilter, stft
 from skimage.transform import resize
@@ -27,7 +28,17 @@ def plot_label_distribution(y, title="Label distribution"):
     plt.xticks(labels)
     plt.show()
 
-def butter_bandpass(lowcut, highcut, fs, order=5):
+def butter_bandpass_filter(data, fs=250, lowcut=1, highcut=50, order=6):
+    nyquist = fs / 2
+
+    low = lowcut / nyquist
+    high = highcut / nyquist
+
+    sos = butter(order, [low, high], btype='band', output='sos')
+
+    return sosfiltfilt(sos, data, axis=0)
+
+"""def butter_bandpass(lowcut, highcut, fs, order=5):
     nyq = 0.5 * fs
     low = lowcut / nyq
     high = highcut / nyq
@@ -41,7 +52,7 @@ def bandpass_filter(data, lowcut=8, highcut=30, fs=250, order=5):
 
 def common_average_reference(data):
     return data - np.mean(data, axis=1, keepdims=True)
-
+"""
 def extract_channels(data, channel_names, selected_channels):
     cleaned = [ch.lower().replace('eeg:', '').replace('eeg-', '').strip() for ch in channel_names]
     selected = [ch.lower() for ch in selected_channels]
@@ -75,11 +86,11 @@ def extract_band_spectrogram(Sxx, f, band_low, band_high):
 def resize_spectrogram(spec, target_shape):
     return resize(spec, target_shape, mode='reflect', anti_aliasing=True)
 
-def filtering_pipeline(data, lowcut=8, highcut=30, fs=250, order=5):
+"""def filtering_pipeline(data, lowcut=8, highcut=30, fs=250, order=5):
     data_car = common_average_reference(data)
     return bandpass_filter(data_car, lowcut, highcut, fs, order)
 
-
+"""
 def crop_window_scalp(eeg, ts, markers, start_time=0, window_size=None):
     start_idx = np.searchsorted(ts, start_time)
     end_idx = np.searchsorted(ts, start_time + window_size)
@@ -187,33 +198,34 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_i
                 start_time=t0,
                 window_size=t1-t0
             )
-            segments = sliding_window_segments(scalp_seg, sliding_window_samples, sliding_step_samples)
-            print(f"Segment shape: {scalp_seg.shape}, number of sliding windows: {segments.shape[0]}")
-            selected_channels=[0, 1, 2, 3, 4, 5, 6, 7]
-            for segment in segments:
-                channel_imgs = []
+            if label != 100: # skip rest condition
+                segments = sliding_window_segments(scalp_seg, sliding_window_samples, sliding_step_samples)
+                print(f"Segment shape: {scalp_seg.shape}, number of sliding windows: {segments.shape[0]}")
+                selected_channels=[0, 1, 2, 3, 4, 5, 6, 7]
+                for segment in segments:
+                    channel_imgs = []
 
-                for ch in range(len(selected_channels)):
-                    sig = segment[:, ch]
-                    f, t, Sxx = stft_spectrogram(sig, fs=fs, window_size=stft_window, overlap=stft_overlap)
+                    for ch in range(len(selected_channels)):
+                        sig = segment[:, ch]
+                        f, t, Sxx = stft_spectrogram(sig, fs=fs, window_size=stft_window, overlap=stft_overlap)
 
-                    mu_spec = extract_band_spectrogram(Sxx, f, 8, 14)
-                    mu_resized = resize_spectrogram(mu_spec, (20, 32))
+                        mu_spec = extract_band_spectrogram(Sxx, f, 8, 14)
+                        mu_resized = resize_spectrogram(mu_spec, (20, 32))
 
-                    beta_spec = extract_band_spectrogram(Sxx, f, 16, 30)
-                    beta_resized = resize_spectrogram(beta_spec, (20, 32))
+                        beta_spec = extract_band_spectrogram(Sxx, f, 16, 30)
+                        beta_resized = resize_spectrogram(beta_spec, (20, 32))
 
-                    combined_spec = np.vstack([mu_resized, beta_resized])  # (40, 32)
-                    channel_imgs.append(combined_spec)
+                        combined_spec = np.vstack([mu_resized, beta_resized])  # (40, 32)
+                        channel_imgs.append(combined_spec)
 
-                img = np.vstack(channel_imgs)             # (120, 32)
-                img = np.repeat(img[:, :, np.newaxis], 3, axis=-1)  # (120, 32, 3)
+                    img = np.vstack(channel_imgs)             # (120, 32)
+                    img = np.repeat(img[:, :, np.newaxis], 3, axis=-1)  # (120, 32, 3)
 
-                img = (img - np.mean(img)) / (np.std(img) + 1e-6)  # Normalize
+                    img = (img - np.mean(img)) / (np.std(img) + 1e-6)  # Normalize
 
-                X_scalp.append(img)
-                y_scalp.append(label)
-            #plot_eeg_scalp(scalp_seg, scalp_ts, markers=markers_sh, channel_index=0, save_path=f"output/plots/scalp/{participant_id}_{type_series}_segment_{i+1}.png")
+                    X_scalp.append(img)
+                    y_scalp.append(label)
+                #plot_eeg_scalp(scalp_seg, scalp_ts, markers=markers_sh, channel_index=0, save_path=f"output/plots/scalp/{participant_id}_{type_series}_segment_{i+1}.png")
 
         # EAR SEGMENT
         if ear_eeg is not None:
@@ -224,33 +236,34 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_i
                 start_time=t0,
                 window_size=t1-t0
             )
-            segments = sliding_window_segments(ear_seg, sliding_window_samples, sliding_step_samples)
-            print(f"Segment shape: {ear_seg.shape}, number of sliding windows: {segments.shape[0]}")
-            selected_channels=[0, 1, 2, 3]
-            for segment in segments:
-                channel_imgs = []
+            if label != CONFIG['REST']: # skip rest condition
+                segments = sliding_window_segments(ear_seg, sliding_window_samples, sliding_step_samples)
+                print(f"Segment shape: {ear_seg.shape}, number of sliding windows: {segments.shape[0]}")
+                selected_channels=[0, 1, 2, 3]
+                for segment in segments:
+                    channel_imgs = []
 
-                for ch in range(len(selected_channels)):
-                    sig = segment[:, ch]
-                    f, t, Sxx = stft_spectrogram(sig, fs=fs, window_size=stft_window, overlap=stft_overlap)
+                    for ch in range(len(selected_channels)):
+                        sig = segment[:, ch]
+                        f, t, Sxx = stft_spectrogram(sig, fs=fs, window_size=stft_window, overlap=stft_overlap)
 
-                    mu_spec = extract_band_spectrogram(Sxx, f, 8, 14)
-                    mu_resized = resize_spectrogram(mu_spec, (20, 32))
+                        mu_spec = extract_band_spectrogram(Sxx, f, 8, 14)
+                        mu_resized = resize_spectrogram(mu_spec, (20, 32))
 
-                    beta_spec = extract_band_spectrogram(Sxx, f, 16, 30)
-                    beta_resized = resize_spectrogram(beta_spec, (20, 32))
+                        beta_spec = extract_band_spectrogram(Sxx, f, 16, 30)
+                        beta_resized = resize_spectrogram(beta_spec, (20, 32))
 
-                    combined_spec = np.vstack([mu_resized, beta_resized])  # (40, 32)
-                    channel_imgs.append(combined_spec)
+                        combined_spec = np.vstack([mu_resized, beta_resized])  # (40, 32)
+                        channel_imgs.append(combined_spec)
 
-                img = np.vstack(channel_imgs)             # (120, 32)
-                img = np.repeat(img[:, :, np.newaxis], 3, axis=-1)  # (120, 32, 3)
+                    img = np.vstack(channel_imgs)             # (120, 32)
+                    img = np.repeat(img[:, :, np.newaxis], 3, axis=-1)  # (120, 32, 3)
 
-                img = (img - np.mean(img)) / (np.std(img) + 1e-6)  # Normalize
+                    img = (img - np.mean(img)) / (np.std(img) + 1e-6)  # Normalize
 
-                X_ear.append(img)
-                y_ear.append(label)
-            #plot_eeg_ear(ear_seg, 250, markers=markers_sh, channel_index=0, save_path=f"output/plots/ear/{participant_id}_segment_{i+1}.png")
+                    X_ear.append(img)
+                    y_ear.append(label)
+                #plot_eeg_ear(ear_seg, 250, markers=markers_sh, channel_index=0, save_path=f"output/plots/ear/{participant_id}_segment_{i+1}.png")
 
 
     print("Final dataset:")
