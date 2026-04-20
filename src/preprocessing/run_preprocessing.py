@@ -26,7 +26,7 @@ def preprocessing_menu():
         X, y, = filter_labels(X, y, labels_to_keep)
 
     # TRIM SIGNALS discard first second of each and standarize duration
-    # standarization is done by discrding init miliseconds
+    # standarization (all samples same duration) is done by discrding init miliseconds
     if CONFIG_PREPROCESSING['discarded_time'] is not None:
         discarded_time = CONFIG_PREPROCESSING['discarded_time']
         X = trim_signals(X,
