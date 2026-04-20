@@ -3,3 +3,8 @@ data/
 output/plots/
 # Ignore all .pyc files
 *.pyc
+# Ignore all __pycache__ directories
+__pycache__/
+echo "venv/" >> .gitignore
+echo *.pyc >> .gitignore
+echo __pycache__/ >> .gitignore
