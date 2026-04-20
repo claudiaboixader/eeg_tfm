@@ -1,3 +1,4 @@
+"""
 import numpy as np
 
 def filter_labels(X, y, labels_to_keep):
@@ -25,3 +26,4 @@ def trim_signals(X, target_duration=4, sampling_rate=250):
 
     return np.array(X_trimmed)
 
+"""

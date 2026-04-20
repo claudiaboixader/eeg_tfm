@@ -1,8 +1,9 @@
+"""
 import numpy as np
 import os
 from src.preprocessing.config_preprocessing import CONFIG_PREPROCESSING
 from src.experiment.config_exp import CONFIG
-from src.preprocessing.utils_preprocessing import filter_labels, trim_signals
+from src.segmentation.utils_preprocessing import filter_labels, trim_signals
 
 def preprocessing_menu():
     print("Preprocessing data...")
@@ -39,3 +40,4 @@ def preprocessing_menu():
         preprocessed_path = CONFIG_PREPROCESSING['save_path']
         np.savez(preprocessed_path, X=X, y=y)
         print(f"Preprocessed dataset saved at: {preprocessed_path}")
+"""

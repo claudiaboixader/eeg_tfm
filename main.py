@@ -1,5 +1,4 @@
 import warnings
-import src.models.run_models as run_models
 import src.preprocessing.run_preprocessing as run_preprocessing
 import src.segmentation.run_dataset_builder as run_dataset_builder
 import src.segmentation.preprocessing as run_all_preprocessing
@@ -44,7 +43,7 @@ if __name__ == "__main__":
 
         elif mode == "5":
             print("Mode 5: Train Model")
-            run_models.models_menu()
+            pass
             
         elif mode == "6":
             print("Mode 6: Exit")
