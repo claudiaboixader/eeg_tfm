@@ -331,7 +331,7 @@ def create_spectogram_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, pa
             dataset_type="scalp"
         )
         np.savez(
-            f"data/dataset/preprocess_{participant_id}_{type_series}_2.npz",
+            f"data/dataset/preprocess_{participant_id}_{type_series}.npz",
             X=np.array(scalp_dataset.X, dtype=object),
             y=np.array(scalp_dataset.y),
             channel_names=np.array(scalp_dataset.channel_names, dtype=object),
@@ -347,7 +347,7 @@ def create_spectogram_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, pa
             dataset_type="ear"
         )
         np.savez(
-            f"data/dataset/preprocess_{participant_id}_ear_2.npz",
+            f"data/dataset/preprocess_{participant_id}_ear.npz",
             X=np.array(ear_dataset.X, dtype=object),
             y=np.array(ear_dataset.y),
             channel_names=np.array(ear_dataset.channel_names, dtype=object),
@@ -431,7 +431,7 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_i
         )
        
         np.savez(
-            f"data/dataset/{participant_id}_{type_series}_2.npz",
+            f"data/dataset/{participant_id}_{type_series}.npz",
             X=np.array(scalp_dataset.X, dtype=object),
             y=np.array(scalp_dataset.y),
             channel_names=np.array(scalp_dataset.channel_names, dtype=object),
@@ -447,7 +447,7 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_i
             dataset_type="ear"
         )
         np.savez(
-            f"data/dataset/{participant_id}_ear_2.npz",
+            f"data/dataset/{participant_id}_ear.npz",
             X=np.array(ear_dataset.X, dtype=object),
             y=np.array(ear_dataset.y),
             channel_names=np.array(ear_dataset.channel_names, dtype=object),
@@ -465,3 +465,24 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_i
         y_ear = np.array(y_ear)     
         np.savez(f"data/dataset/{participant_id}_ear.npz", X_ear=X_ear, y_ear=y_ear)
     """
+
+def convert_markers(csv_path, start_value=0.0):
+    df = pd.read_csv(csv_path)
+
+    df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True)
+
+    t0 = df["timestamp"].iloc[0]
+    df["time"] = (df["timestamp"] - t0).dt.total_seconds()
+
+    df["time"] += start_value
+    # Shift time
+
+    markers = [
+        {
+            "time": float(t),
+            "label": int(m)
+        }
+        for t, m in zip(df["time"], df["marker"])
+    ]
+
+    return markers

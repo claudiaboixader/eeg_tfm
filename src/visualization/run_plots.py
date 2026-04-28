@@ -1,7 +1,7 @@
 
 from scipy import fft
 import numpy as np
-from src.visualization.load_plot_data import edf_to_numpy, plot_multichannel_scalp, plot_fft, plot_eeg_ear, plot_segment_data, xdf_to_numpy
+from src.visualization.load_plot_data import edf_to_numpy, load_s3_markers, plot_multichannel_scalp, plot_fft, plot_eeg_ear, plot_segment_data, xdf_to_numpy
 import os
 
 def visualization_menu():
@@ -46,6 +46,8 @@ def visualization_menu():
                 existing_participant = True
 
         eeg_1, eeg_2, eeg_3, eeg_1_ts, eeg_2_ts, eeg_3_ts, markers, channel_names_scalp = xdf_to_numpy(xdf_file=scalp_path)
+        if participant_id.split("_")[0].lower() == "sub03" and participant_id.split("_")[-1].lower() == "d1":
+            markers = load_s3_markers(init_time=eeg_1_ts[0])
         eeg, acc, channel_names_ear = edf_to_numpy(edf_file=ear_path)
         if mode == "1":
             print("Mode 1: Raw data: Plot Scalp Data")
@@ -99,11 +101,12 @@ def raw_filtered_fft_menu(eeg, timestamps, markers, file_name, fft_=False, chann
         print("\t1) Plot Specific Channel")
         print("\t2) Plot All Channels")
         print("\t3) Plot All Channels Overlayed")
-        if fft:
+        if fft_:
             print("\t4) Plot Average Spectrum")
             print("\t5) Go Back")
         else:
             print("\t4) Go Back")
+        
         mode = input("\nChoose a mode: ")
 
         if mode not in ["1", "2", "3", "4", "5"] if fft else ["1", "2", "3", "4"]:
@@ -112,9 +115,9 @@ def raw_filtered_fft_menu(eeg, timestamps, markers, file_name, fft_=False, chann
 
         if mode == "1":
             print("Mode 1: Plot Specific Channels")
-            input = input("Type the channel indeces to plot (comma-separated, e.g., 0,2,4): ")
+            choice = input("Type the channel indeces to plot (comma-separated, e.g., 0,2,4): ")
             try:
-                chs = [int(idx.strip()) for idx in input.split(",")]
+                chs = [int(idx.strip()) for idx in choice.split(",")]
                 channel_idxs = [channel_names.index(ch) for ch in chs]
                 if any(idx < 0 or idx > 7 for idx in channel_idxs):
                     raise ValueError
@@ -124,7 +127,7 @@ def raw_filtered_fft_menu(eeg, timestamps, markers, file_name, fft_=False, chann
             if not fft_:
                 print(f"Plotting scalp EEG for channels {channel_idxs}")
 
-                plot_multichannel_scalp(eeg, timestamps, markers, channels_to_plot=channel_idxs, channel_names=channel_names, mode="stacked", save_path=f"output/plots/scalp/{file_name}_ch_{'_'.join(map(str, channel_idxs))}.png")
+                plot_multichannel_scalp(eeg, timestamps, markers, channels_to_plot=channel_idxs, all_channels=channel_names, mode="stacked", save_path=f"output/plots/scalp/{file_name}_ch_{'_'.join(map(str, channel_idxs))}.png")
             else:
                 print(f"Plotting FFT for channels {channel_idxs}")
                 #plot_fft(np.fft.fft(eeg[:, channel_idxs], axis=0), freqs=np.fft.fftfreq(eeg.shape[0], d=(timestamps[1]-timestamps[0])), channel_indices=channel_idxs)
@@ -132,11 +135,11 @@ def raw_filtered_fft_menu(eeg, timestamps, markers, file_name, fft_=False, chann
 
         elif mode == "2":
             print("Mode 2: Plot All Channels")
-            plot_multichannel_scalp(eeg, timestamps, markers, channels_to_plot=[i for i in range(eeg.shape[1])], channel_names=channel_names, mode="stacked", save_path=f"output/plots/scalp/{file_name}_all_channels.png")
+            plot_multichannel_scalp(eeg, timestamps, markers, channels_to_plot=[i for i in range(eeg.shape[1])], all_channels=channel_names, mode="stacked", save_path=f"output/plots/scalp/{file_name}_all_channels.png")
         
         elif mode == "3":
             print("Mode 3: Plot All Channels Overlayed")
-            plot_multichannel_scalp(eeg, timestamps, markers, channels_to_plot=[i for i in range(eeg.shape[1])], channel_names=channel_names, mode="overlay", save_path=f"output/plots/scalp/{file_name}_overlay.png")
+            plot_multichannel_scalp(eeg, timestamps, markers, channels_to_plot=[i for i in range(eeg.shape[1])], all_channels=channel_names, mode="overlay", save_path=f"output/plots/scalp/{file_name}_overlay.png")
         
         elif mode == "4" and fft_:
             print("Mode 4: Plot Average Spectrum")

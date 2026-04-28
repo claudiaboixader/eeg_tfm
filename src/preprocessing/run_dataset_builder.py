@@ -2,7 +2,7 @@ import os
 import numpy as np
 from src.experiment.config_exp import CONFIG
 from src.preprocessing.utils_preprocessing import align_ear_scalp, butter_bandpass_filter, create_dataset, load_labels, create_spectogram_dataset
-from src.visualization.load_plot_data import edf_to_numpy, xdf_to_numpy
+from src.visualization.load_plot_data import edf_to_numpy, load_s3_markers, xdf_to_numpy
     
 def dataset_builder_menu():
     print("Creating dataset...")
@@ -37,6 +37,8 @@ def dataset_builder_menu():
 
     # Load data
     eeg_1, eeg_2, eeg_3, eeg_1_ts, eeg_2_ts, eeg_3_ts, markers, channel_names_scalp = xdf_to_numpy(xdf_file=scalp_path)
+    if participant_id.split("_")[0].lower() == "sub03" and participant_id.split("_")[-1].lower() == "d1":
+        markers = load_s3_markers(init_time=eeg_1_ts[0])
     ear_eeg, ear_acc, channel_names_ear = edf_to_numpy(edf_file=ear_path)
 
     eeg = [eeg_1, eeg_2]

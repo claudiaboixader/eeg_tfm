@@ -3,6 +3,8 @@ import pyedflib
 import numpy as np
 import matplotlib.pyplot as plt
 
+from src.preprocessing.utils_preprocessing import convert_markers
+
 MARKER_COLORS = {
     100: 'black',   # START
     1: 'blue',      # LEFT
@@ -41,6 +43,7 @@ def edf_to_numpy(edf_file):
 def xdf_to_numpy(xdf_file):
     # Load all streams
     streams, header = pyxdf.load_xdf(xdf_file)
+
     # Extract channel names from EEG stream
     channel_names = [i for i in range(8)]
 
@@ -393,3 +396,16 @@ def plot_segment_data(data, segment_number, dataset_name, type_dataset="scalp"):
         )
     else:
         print(f"Unknown dataset type: {type_dataset}. Cannot plot.")
+
+def load_s3_markers(init_time):
+    error = 37
+    t_1 = 287.9155 + error # fals exp + init time + "error time"
+    t_2 = t_1 + 887.907310  # t_1 + (start exp2 - start exp1)
+    t_3 = t_2 + 846.995398 # t_2 + (start exp3 - start exp2)
+    t_4 = t_3 + 832.261256 # t_3 + (start exp4 - start exp3)
+    markers_1 = convert_markers(csv_path=f"output/experiment_labels/sub03_t1_d1.csv", start_value=t_1+init_time)
+    markers_2 = convert_markers(csv_path=f"output/experiment_labels/sub03_t2_d1.csv", start_value=t_2+init_time)
+    markers_3 = convert_markers(csv_path=f"output/experiment_labels/sub03_t3_d1.csv", start_value=t_3+init_time)
+    markers_4 = convert_markers(csv_path=f"output/experiment_labels/sub03_t4_d1.csv", start_value=t_4+init_time)
+    markers = markers_1 + markers_2 + markers_3 + markers_4
+    return markers
