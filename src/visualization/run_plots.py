@@ -115,31 +115,31 @@ def raw_filtered_fft_menu(eeg, timestamps, markers, file_name, fft_=False, chann
 
         if mode == "1":
             print("Mode 1: Plot Specific Channels")
-            choice = input("Type the channel indeces to plot (comma-separated, e.g., 0,2,4): ")
+            choice = input("Type the channel names to plot (comma-separated, e.g., Fp1, Fp2): ")
             try:
-                chs = [int(idx.strip()) for idx in choice.split(",")]
-                channel_idxs = [channel_names.index(ch) for ch in chs]
-                if any(idx < 0 or idx > 7 for idx in channel_idxs):
+                chs = [ch.strip() for ch in choice.split(",")]
+                #channel_idxs = [np.where(channel_names == ch)[0][0] for ch in chs]
+                if any(ch not in channel_names for ch in chs):
                     raise ValueError
             except ValueError:
-                print("Invalid input. Please enter valid channel indices between 0 and 7.")
+                print("Invalid input. Please enter valid channel names.")
                 continue
             if not fft_:
-                print(f"Plotting scalp EEG for channels {channel_idxs}")
+                print(f"Plotting scalp EEG for channels {chs}")
 
-                plot_multichannel_scalp(eeg, timestamps, markers, channels_to_plot=channel_idxs, all_channels=channel_names, mode="stacked", save_path=f"output/plots/scalp/{file_name}_ch_{'_'.join(map(str, channel_idxs))}.png")
+                plot_multichannel_scalp(eeg, timestamps, markers, channels_to_plot=chs, all_channels=channel_names, mode="stacked", save_path=f"output/plots/scalp/{file_name}_ch_{'_'.join(map(str, chs))}.png")
             else:
-                print(f"Plotting FFT for channels {channel_idxs}")
+                print(f"Plotting FFT for channels {chs}")
                 #plot_fft(np.fft.fft(eeg[:, channel_idxs], axis=0), freqs=np.fft.fftfreq(eeg.shape[0], d=(timestamps[1]-timestamps[0])), channel_indices=channel_idxs)
                 print("fft shape:", eeg.shape)
 
         elif mode == "2":
             print("Mode 2: Plot All Channels")
-            plot_multichannel_scalp(eeg, timestamps, markers, channels_to_plot=[i for i in range(eeg.shape[1])], all_channels=channel_names, mode="stacked", save_path=f"output/plots/scalp/{file_name}_all_channels.png")
+            plot_multichannel_scalp(eeg, timestamps, markers, channels_to_plot=channel_names, all_channels=channel_names, mode="stacked", save_path=f"output/plots/scalp/{file_name}_all_channels.png")
         
         elif mode == "3":
             print("Mode 3: Plot All Channels Overlayed")
-            plot_multichannel_scalp(eeg, timestamps, markers, channels_to_plot=[i for i in range(eeg.shape[1])], all_channels=channel_names, mode="overlay", save_path=f"output/plots/scalp/{file_name}_overlay.png")
+            plot_multichannel_scalp(eeg, timestamps, markers, channels_to_plot=channel_names, all_channels=channel_names, mode="overlay", save_path=f"output/plots/scalp/{file_name}_overlay.png")
         
         elif mode == "4" and fft_:
             print("Mode 4: Plot Average Spectrum")
@@ -171,11 +171,10 @@ def ear_menu(eeg, acc, channel_names, participant_name):
         if mode == "1":
             print("Mode 1: Plot Specific Channels")
             while True:
-                channels = input("Type the channel names to plot (e0-e2 (F), e1-e3 (B), e0-e1 (L), e2-e3 (R)): ")
+                channels = input("Type the channel names to plot (e0-e2 (T), e1-e3 (B), e0-e1 (L), e2-e3 (R)): ")
                 try:
-                    chs = [name.strip() for name in channels.split(",")]
-                    channels = [channel_names.index(ch) for ch in chs]
-                    if any(idx < 0 or idx > 7 for idx in channels):
+                    channels = [name.strip() for name in channels.split(",")]
+                    if any(ch not in channel_names for ch in channels):
                         raise ValueError
                 except ValueError:
                     print("Invalid input. Please enter valid channel names.")

@@ -37,7 +37,7 @@ def edf_to_numpy(edf_file):
     print("EEG shape:", eeg.shape)
     print("ACC shape:", acc.shape)
 
-    return eeg, acc, channel_names
+    return eeg, acc, np.array(channel_names)
 
 
 def xdf_to_numpy(xdf_file):
@@ -45,7 +45,7 @@ def xdf_to_numpy(xdf_file):
     streams, header = pyxdf.load_xdf(xdf_file)
 
     # Extract channel names from EEG stream
-    channel_names = [i for i in range(8)]
+    channel_names = np.array(["Fp1", "Fp2", "C3", "C4", "T5", "T6", "O1", "O2"]) 
 
     # Initialize variables
     eeg_1, eeg_1_ts = None, None
@@ -156,14 +156,14 @@ def plot_multichannel_scalp(eeg, timestamps, markers,
                            title="Multichannel EEG",
                            mode="stacked",
                            save_path=None):
-
-    if channels_to_plot is None and all_channels is not None:
-        channel_indices = [all_channels.index(ch) for ch in channels_to_plot]
+    
+    if channels_to_plot is not None and all_channels is not None:
+        channel_indices = [np.where(all_channels == ch)[0][0] for ch in channels_to_plot]
         channel_names = channels_to_plot
     else:
         channel_indices = list(range(eeg.shape[1]))
         channel_names = all_channels   
-
+    
     n_channels = len(channels_to_plot)
 
     if mode == "stacked":
@@ -184,7 +184,7 @@ def plot_multichannel_scalp(eeg, timestamps, markers,
                 ax=axes[i]
             )
 
-            axes[i].set_ylabel(f"Ch {ch}")
+            axes[i].set_ylabel(f"{channel_names[i]}")
 
         axes[-1].set_xlabel("Time (s)")
 
@@ -205,7 +205,7 @@ def plot_multichannel_scalp(eeg, timestamps, markers,
 
         ax.set_ylabel("Amplitude")
         ax.set_xlabel("Time (s)")
-        ax.legend([f"Ch {ch}" for ch in channel_indices])
+        ax.legend([f"{ch}" for ch in channel_names])
 
     else:
         raise ValueError("mode must be 'stacked' or 'overlay'")
@@ -260,9 +260,9 @@ def plot_eeg_ear(eeg,
 
     # -------------------------
     # Channel selection
-    # -------------------------
+    # -------------------------    
     if channels_to_plot is not None and all_channels is not None:
-        channel_indices = [all_channels.index(ch) for ch in channels_to_plot]
+        channel_indices = [np.where(all_channels == ch)[0][0] for ch in channels_to_plot]
         channel_names = channels_to_plot
     else:
         channel_indices = list(range(eeg.shape[1]))
@@ -355,7 +355,7 @@ def plot_eeg_ear(eeg,
 def plot_segment_data(data, segment_number, dataset_name, type_dataset="scalp"):
     X = data["X"] # shape (n_samples, n_channels, n_timepoints)
     y = data["y"] # shape (n_samples,)
-    channel_names = data["channel_names"]
+    channel_names = np.array(data["channel_names"])
     print("Dataset loaded:")
     label_indices = np.where(y == int(segment_number))[0]
 
