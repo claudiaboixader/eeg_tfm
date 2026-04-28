@@ -1,9 +1,10 @@
 import warnings
+import os
 import src.preprocessing.run_preprocessing as run_preprocessing
-import src.segmentation.run_dataset_builder as run_dataset_builder
-import src.segmentation.preprocessing as run_all_preprocessing
+import src.preprocessing.run_dataset_builder as run_dataset_builder
 import src.experiment.run_experiment as run_experiment
 import src.visualization.run_plots as run_plots
+from src.utils.validate_edf import load_edf
 warnings.filterwarnings("ignore")
 
 if __name__ == "__main__":
@@ -16,7 +17,7 @@ if __name__ == "__main__":
         print("\t2) Plot Data")
         print("\t3) Create Dataset (from exp raw scalp/ear data, create labeled dataset with samples cropped/aligned)")
         print("\t4) Preprocess Data (create your custom dataset by modifying config_preprocessing.py)")
-        print("\t5) Train Model")
+        print("\t5) Validate Data")
         print("\t6) Exit")
         mode = input("\nChoose a mode: ")
 
@@ -42,7 +43,16 @@ if __name__ == "__main__":
             run_preprocessing.preprocessing_menu()
 
         elif mode == "5":
-            print("Mode 5: Train Model")
+            print("Mode 5: Validate data")
+            while True:
+                base_path = r"data/raw/ear/"
+                file_path = input("Type the file name of the EDF file from data/raw/ear/ to validate (e.g., sub01_t1_d1.edf): ")
+                ear_path = os.path.join(base_path, file_path) + ".edf"
+                if not os.path.exists(ear_path):
+                    print("File not found. Please check the path and try again.")
+                else:
+                    break
+            load_edf(ear_path, show_r2=True)
             pass
             
         elif mode == "6":

@@ -1,7 +1,42 @@
-tfm/
+.tfm/
 data/
 output/plots/
 # Ignore all .pyc files
 *.pyc
 # Ignore all __pycache__ directories
 __pycache__/
+
+
+Final dataset:
+X_scalp samples: 4975
+y shape: 4975
+X_ear samples: 4973
+y_ear shape: 4973
+
+Scalp dataset label distribution:
+Label 1: 1705 samples
+Label 2: 1705 samples
+Label 50: 306 samples
+Label 51: 204 samples
+Label 200: 1055 samples
+
+Ear dataset label distribution:
+Label 1: 1705 samples
+Label 2: 1705 samples
+Label 50: 306 samples
+Label 51: 204 samples
+Label 200: 1053 samples
+
+Final dataset:
+X_scalp samples: 235
+y shape: 235
+X_ear samples: 235
+y_ear shape: 235
+
+Scalp dataset label distribution:
+Label 1: 55 samples
+Label 2: 55 samples
+Label 50: 6 samples
+Label 51: 4 samples
+Label 100: 2 samples
+Label 200: 113 samples

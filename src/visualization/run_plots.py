@@ -1,7 +1,7 @@
 
 from scipy import fft
 import numpy as np
-from src.visualization.load_plot_data import edf_to_numpy, plot_multichannel_scalp, plot_fft, plot_segment_data, xdf_to_numpy
+from src.visualization.load_plot_data import edf_to_numpy, plot_multichannel_scalp, plot_fft, plot_eeg_ear, plot_segment_data, xdf_to_numpy
 import os
 
 def visualization_menu():
@@ -11,8 +11,8 @@ def visualization_menu():
     existing_participant = False
     while True:
         print("\nType the number of the mode to be executed:\n")
-        print("\t1) Plot Scalp Data\n\t2) Plot Ear Data")
-        print("\t3) Plot dataset segments")
+        print("\t1) Raw data: Plot Scalp Data\n\t2) Raw data: Plot Ear Data")
+        print("\t3) Labeled data: Plot dataset segments")
         print("\t4) Go Back")
         mode = input("\nChoose a mode: ")
 
@@ -24,7 +24,7 @@ def visualization_menu():
             print("Mode 4: Go Back")
             break
         elif mode == "3":
-            print("Mode 3: Plot dataset segments")
+            print("Mode 3: Labeled data: Plot dataset segments")
             dataset_segments_menu()
             break
 
@@ -45,18 +45,18 @@ def visualization_menu():
             else:
                 existing_participant = True
 
-        eeg_1, eeg_2, eeg_3, eeg_1_ts, eeg_2_ts, eeg_3_ts, markers = xdf_to_numpy(xdf_file=scalp_path)
-        # eeg, acc = edf_to_numpy(edf_file=ear_path)
+        eeg_1, eeg_2, eeg_3, eeg_1_ts, eeg_2_ts, eeg_3_ts, markers, channel_names_scalp = xdf_to_numpy(xdf_file=scalp_path)
+        eeg, acc, channel_names_ear = edf_to_numpy(edf_file=ear_path)
         if mode == "1":
-            print("Mode 1: Plot Scalp Data")
-            scalp_menu(eeg_1, eeg_2, eeg_3, eeg_1_ts, eeg_2_ts, eeg_3_ts, markers, participant_id)
+            print("Mode 1: Raw data: Plot Scalp Data")
+            scalp_menu(eeg_1, eeg_2, eeg_3, eeg_1_ts, eeg_2_ts, eeg_3_ts, markers, channel_names_scalp, participant_id)
         elif mode == "2":
-            print("Mode 2: Plot Ear Data")
-            # ear_menu(eeg_1)
+            print("Mode 2: Raw data: Plot Ear Data")
+            ear_menu(eeg, acc, channel_names_ear[:4], participant_id)
         else:
             print("Invalid input. Please enter a number between 1 and 4.")
 
-def scalp_menu(eeg_1, eeg_2, eeg_3, eeg_1_ts, eeg_2_ts, eeg_3_ts, markers, participant_id):
+def scalp_menu(eeg_1, eeg_2, eeg_3, eeg_1_ts, eeg_2_ts, eeg_3_ts, markers, channel_names_scalp, participant_id):
     print("\n--------------------------------------------------")
     print("\tYou have selected to plot scalp data")
     print("--------------------------------------------------\n")
@@ -74,20 +74,20 @@ def scalp_menu(eeg_1, eeg_2, eeg_3, eeg_1_ts, eeg_2_ts, eeg_3_ts, markers, parti
 
         if mode == "1":
             print("Mode 1: Plot Raw Data")
-            raw_filtered_fft_menu(eeg_1, eeg_1_ts, markers, participant_id+"_raw")
+            raw_filtered_fft_menu(eeg_1, eeg_1_ts, markers, participant_id+"_raw", channel_names=channel_names_scalp)
         elif mode == "2":
             print("Mode 2: Plot Filtered Data")
-            raw_filtered_fft_menu(eeg_2, eeg_2_ts, markers, participant_id+"_filtered")
+            raw_filtered_fft_menu(eeg_2, eeg_2_ts, markers, participant_id+"_filtered", channel_names=channel_names_scalp)
         elif mode == "3":
             print("Mode 3: FFT Analysis")
-            raw_filtered_fft_menu(eeg_3, eeg_3_ts, markers, participant_id+"_fft", fft_=True)
+            raw_filtered_fft_menu(eeg_3, eeg_3_ts, markers, participant_id+"_fft", fft_=True, channel_names=channel_names_scalp)
         elif mode == "4":
             print("Mode 4: Go Back")
             break
         else:
             print("Invalid input. Please enter a number between 1 and 4.")
-    
-def raw_filtered_fft_menu(eeg, timestamps, markers, file_name, fft_=False):
+
+def raw_filtered_fft_menu(eeg, timestamps, markers, file_name, fft_=False, channel_names=None):
     print("\n--------------------------------------------------")
     if not fft_:
         print("\tYou have selected to plot raw or filtered data")
@@ -112,9 +112,10 @@ def raw_filtered_fft_menu(eeg, timestamps, markers, file_name, fft_=False):
 
         if mode == "1":
             print("Mode 1: Plot Specific Channels")
-            channel_idxs = input("Type the channel indeces to plot (comma-separated, e.g., 0,2,4): ")
+            input = input("Type the channel indeces to plot (comma-separated, e.g., 0,2,4): ")
             try:
-                channel_idxs = [int(idx.strip()) for idx in channel_idxs.split(",")]
+                chs = [int(idx.strip()) for idx in input.split(",")]
+                channel_idxs = [channel_names.index(ch) for ch in chs]
                 if any(idx < 0 or idx > 7 for idx in channel_idxs):
                     raise ValueError
             except ValueError:
@@ -122,7 +123,8 @@ def raw_filtered_fft_menu(eeg, timestamps, markers, file_name, fft_=False):
                 continue
             if not fft_:
                 print(f"Plotting scalp EEG for channels {channel_idxs}")
-                plot_multichannel_scalp(eeg, timestamps, markers, channel_idxs, mode="stacked", save_path=f"output/plots/scalp/{file_name}_ch_{'_'.join(map(str, channel_idxs))}.png")
+
+                plot_multichannel_scalp(eeg, timestamps, markers, channels_to_plot=channel_idxs, channel_names=channel_names, mode="stacked", save_path=f"output/plots/scalp/{file_name}_ch_{'_'.join(map(str, channel_idxs))}.png")
             else:
                 print(f"Plotting FFT for channels {channel_idxs}")
                 #plot_fft(np.fft.fft(eeg[:, channel_idxs], axis=0), freqs=np.fft.fftfreq(eeg.shape[0], d=(timestamps[1]-timestamps[0])), channel_indices=channel_idxs)
@@ -130,11 +132,11 @@ def raw_filtered_fft_menu(eeg, timestamps, markers, file_name, fft_=False):
 
         elif mode == "2":
             print("Mode 2: Plot All Channels")
-            plot_multichannel_scalp(eeg, timestamps, markers, [i for i in range(eeg.shape[1])], mode="stacked", save_path=f"output/plots/scalp/{file_name}_all_channels.png")
+            plot_multichannel_scalp(eeg, timestamps, markers, channels_to_plot=[i for i in range(eeg.shape[1])], channel_names=channel_names, mode="stacked", save_path=f"output/plots/scalp/{file_name}_all_channels.png")
         
         elif mode == "3":
             print("Mode 3: Plot All Channels Overlayed")
-            plot_multichannel_scalp(eeg, timestamps, markers, [i for i in range(eeg.shape[1])], mode="overlay", save_path=f"output/plots/scalp/{file_name}_overlay.png")
+            plot_multichannel_scalp(eeg, timestamps, markers, channels_to_plot=[i for i in range(eeg.shape[1])], channel_names=channel_names, mode="overlay", save_path=f"output/plots/scalp/{file_name}_overlay.png")
         
         elif mode == "4" and fft_:
             print("Mode 4: Plot Average Spectrum")
@@ -147,20 +149,77 @@ def raw_filtered_fft_menu(eeg, timestamps, markers, file_name, fft_=False):
         else:
             print("Invalid input. Please enter a number between 1 and 4.")
 
-def ear_menu():
-    print("placement for ear menu")
+def ear_menu(eeg, acc, channel_names, participant_name):
+    print("\n--------------------------------------------------")
+    print("\tYou have selected to plot ear data")
+    print("--------------------------------------------------\n")
+    while True:
+        print("\nType the number of the mode to be executed:\n")
+        print("\t1) Plot Specific Channel")
+        print("\t2) Plot All Channels")
+        print("\t3) Plot All Channels Overlayed")
+        print("\t4) Go Back")
 
+        mode = input("\nChoose a mode: ")
+        if mode not in ["1", "2", "3", "4"]:
+            print("Invalid input. Please enter a number between 1 and 4.")
+            continue
+
+        if mode == "1":
+            print("Mode 1: Plot Specific Channels")
+            while True:
+                channels = input("Type the channel names to plot (e0-e2 (F), e1-e3 (B), e0-e1 (L), e2-e3 (R)): ")
+                try:
+                    chs = [name.strip() for name in channels.split(",")]
+                    channels = [channel_names.index(ch) for ch in chs]
+                    if any(idx < 0 or idx > 7 for idx in channels):
+                        raise ValueError
+                except ValueError:
+                    print("Invalid input. Please enter valid channel names.")
+                    continue
+                print(f"Plotting ear EEG for channels {channels}")
+                fs=250
+                plot_eeg_ear(eeg=eeg, 
+                            fs=fs, 
+                            channels_to_plot = channels,
+                            all_channels = channel_names,
+                            save_path=f"output/plots/ear/{participant_name}_ch_{'_'.join(map(str, channels))}.png", 
+                            mode="stacked")
+                break       
+        elif mode == "2":
+            print("Mode 2: Plot All Channels")
+            fs=250
+            plot_eeg_ear(eeg=eeg, 
+                         fs=fs, 
+                         channels_to_plot = channel_names,
+                         all_channels = channel_names,
+                         save_path=f"output/plots/ear/{participant_name}_all_channels.png", 
+                         mode="stacked")
+        elif mode == "3":
+            print("Mode 3: Plot All Channels Overlayed")
+            fs=250
+            plot_eeg_ear(eeg=eeg, 
+                         fs=fs, 
+                         channels_to_plot = channel_names,
+                         all_channels = channel_names,
+                         save_path=f"output/plots/ear/{participant_name}_overlay.png", 
+                         mode="overlay")
+        elif mode == "4":
+            print("Mode 4: Go Back")
+            break
+        else:
+            print("Invalid input. Please enter a number between 1 and 4.")
+    
 def dataset_segments_menu():
     print("\n--------------------------------------------------")
     print("\tYou have selected to plot dataset segments")
     print("--------------------------------------------------\n")
     while True:
         print("\nType the name of the dataset:\n")
-        dataset_name = input("Dataset name (e.g., dataset/dataset_raw): ")
+        dataset_name = input("Dataset name (e.g., dataset/preprocess_sub01_t1_d1_raw): ")
         dataset_path = f"data/{dataset_name}.npz"
-
         if not os.path.exists(dataset_path):
-            print("File not found. Please check the dataset name and try again.")
+            print(f"File not found. Please check the dataset name and try again.")
             continue
 
         print("\nType the number of the segment to plot (available options: 50, 51, 1, 2, 200):\n")
@@ -171,6 +230,8 @@ def dataset_segments_menu():
             continue
 
         data = np.load(dataset_path, allow_pickle=True)
-        
-        plot_segment_data(data, segment_number, dataset_name)
+        if dataset_name.split("_")[-1] == "ear":
+            plot_segment_data(data, segment_number, dataset_name, type_dataset="ear")
+        else:
+            plot_segment_data(data, segment_number, dataset_name, type_dataset="scalp")
         break

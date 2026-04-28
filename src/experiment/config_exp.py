@@ -2,13 +2,13 @@ CONFIG = {
     "timing": {
         "fixation_time": 2, # 2
         "stim_time": 5, # 5
-        "rest_time": 45, # 45
+        "rest_time": 25, # 45
         "eyes_time": 7 # 7
     },
 
     "experiment": {
-        "n_trials": 30, # better if it is even, 30
-        "n_blocks": 3 # 3
+        "n_trials": 18, # better if it is even, 30
+        "n_blocks": 5 # 3
     },
 
     "eyes": {

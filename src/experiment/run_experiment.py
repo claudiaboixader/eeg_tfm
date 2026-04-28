@@ -25,7 +25,7 @@ def experiment_menu():
 def run(participant_id):
     # create window
     win = visual.Window(size=(1000, 700),
-                    fullscr=False,
+                    fullscr=True,
                     color='black',
                     units='height')
     # init stimuli and output csv with labels
