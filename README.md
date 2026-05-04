@@ -1,0 +1,27 @@
+## Connection Steps
+
+1. Open a terminal:
+bash
+ssh s257386@login2.hpc.dtu.dk
+
+# per connectar fora de la DTU
+bash
+ssh -i ~/.ssh/gbar s257386@login2.hpc.dtu.dk
+
+voltash or a100sh
+
+
+2. Start python environment
+bash
+cd directori environemnt tfm
+source .\.tfm\bin\activate    
+
+
+3. Start Jupyter
+bash
+# python -m ipykernel install --user --name=tfm --display-name "Python (tfm)"      
+
+jupyter notebook --port=44002 --ip=$HOSTNAME --no-browser
+
+
+4. On VSCode paste the HOSTNAME address with the token when selecting a kernel

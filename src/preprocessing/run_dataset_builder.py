@@ -52,6 +52,13 @@ def dataset_builder_menu():
             print("Invalid input. Please enter 'y' for yes or 'n' for no.")
         else:
             break
+    
+    while True:
+        spectogram_data = input("Do you want to create a spectrogram of the data? (y/n): ").lower()
+        if spectogram_data not in ['y', 'n']:
+            print("Invalid input. Please enter 'y' for yes or 'n' for no.")
+        else:
+            break
 
     # align data and create dataset
     for i in list(range(len(eeg))):
@@ -68,16 +75,19 @@ def dataset_builder_menu():
         lowcut = 1
         highcut = 50
         order = 6
+        filtered_data = False
         if filter_data == 'y' and i == 0:
             # Apply filtering to ear_cropped here
             print("Filtering applied to cropped ear data.")
             ear_cropped = butter_bandpass_filter(ear_cropped, fs, lowcut, highcut, order)
+            filtered_data = True
 
         elif filter_data == 'y':
             print("Filtering applied to cropped scalp data.")
             scalp_cropped = butter_bandpass_filter(scalp_cropped, fs, lowcut, highcut, order)
+            filtered_data = True
 
-        if filter_data == 'y':
+        if spectogram_data == 'y':
             create_spectogram_dataset(ear_cropped if i == 0 else None, 
                            scalp_cropped, 
                            scalp_time, 
@@ -85,7 +95,8 @@ def dataset_builder_menu():
                            CONFIG["type_series"][i],
                            participant_id, 
                            channel_names_scalp, 
-                           channel_names_ear)
+                           channel_names_ear,
+                           filtered=filtered_data)
         else:
             create_dataset(ear_cropped if i == 0 else None, 
                            scalp_cropped, 
@@ -94,4 +105,5 @@ def dataset_builder_menu():
                            CONFIG["type_series"][i],
                            participant_id,
                            channel_names_scalp, 
-                           channel_names_ear)
+                           channel_names_ear,
+                           filtered=filtered_data)

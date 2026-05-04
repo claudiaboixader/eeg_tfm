@@ -17,6 +17,7 @@ def preprocessing_menu():
     # READ dataset
     data = np.load(dataset_path, allow_pickle=True)
 
+    print(data)
     X = data[data.files[0]]
     y = data[data.files[1]]
 
@@ -37,5 +38,7 @@ def preprocessing_menu():
     # preprocessed dataset
     if CONFIG_PREPROCESSING['save_path'] is not None:
         preprocessed_path = CONFIG_PREPROCESSING['save_path']
-        np.savez(preprocessed_path, X=X, y=y)
+        os.makedirs(preprocessed_path.split('/')[:-1], exist_ok=True)
+        np.savez(preprocessed_path, 
+                 X=X, y=y)
         print(f"Preprocessed dataset saved at: {preprocessed_path}")

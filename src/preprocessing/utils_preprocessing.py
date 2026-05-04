@@ -1,3 +1,5 @@
+import os
+
 import numpy as np
 import pandas as pd
 from src.experiment.config_exp import CONFIG
@@ -184,7 +186,7 @@ def align_ear_scalp(ear_eeg, eeg_1, eeg_1_ts, markers, ear_init_ts):
     scalp_cropped, scalp_time, ear_cropped, ear_time, markers_shifted = None, None, None, None, None
     # scalp: keep window starting at marker 1 to last marker (= with duration = tend-t1)
     # scalp markers data --> 1. start exp 2. open eyes 3..... tend. last marker (more bad data might come after)
-    m1 = markers[1]
+    m1 = markers[0]
     mend = markers[-1]
     t1 = float(m1["time"])
     tend = float(mend["time"])
@@ -201,7 +203,7 @@ def align_ear_scalp(ear_eeg, eeg_1, eeg_1_ts, markers, ear_init_ts):
     
     return scalp_cropped, scalp_time, ear_cropped, ear_time, markers_shifted
 
-def create_spectogram_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_id, channel_names_scalp, channel_names_ear):
+def create_spectogram_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_id, channel_names_scalp, channel_names_ear, filtered=False):
     print("Creating dataset...")
     X_scalp, y_scalp = [], []
     X_ear, y_ear = [], []
@@ -238,9 +240,8 @@ def create_spectogram_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, pa
                 start_time=t0,
                 window_size=t1-t0
             )
-            if label != CONFIG['markers']['start_finish']: # skip rest condition
+            if label != CONFIG['markers']['start_finish']: # skip start condition
                 segments = sliding_window_segments(scalp_seg, sliding_window_samples, sliding_step_samples)
-                print(f"Segment shape: {scalp_seg.shape}, number of sliding windows: {segments.shape[0]}")
                 selected_channels=[0, 1, 2, 3, 4, 5, 6, 7]
                 for segment in segments:
                     channel_imgs = []
@@ -276,9 +277,8 @@ def create_spectogram_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, pa
                 start_time=t0,
                 window_size=t1-t0
             )
-            if label != CONFIG['markers']['start_finish']: # skip rest condition
+            if label != CONFIG['markers']['start_finish']: # skip start condition
                 segments = sliding_window_segments(ear_seg, sliding_window_samples, sliding_step_samples)
-                print(f"Segment shape: {ear_seg.shape}, number of sliding windows: {segments.shape[0]}")
                 selected_channels=[0, 1, 2, 3]
                 for segment in segments:
                     channel_imgs = []
@@ -330,8 +330,15 @@ def create_spectogram_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, pa
             fs=250,
             dataset_type="scalp"
         )
+        folder_subject = participant_id.split("_")[0]
+        save_dir = f"data/dataset/{folder_subject}"
+        os.makedirs(save_dir, exist_ok=True)
+        if filtered:
+            save_file_name = f"{save_dir}/filt_spectogram_{participant_id}_{type_series}.npz"
+        else:
+            save_file_name = f"{save_dir}/spectogram_{participant_id}_{type_series}.npz"
         np.savez(
-            f"data/dataset/preprocess_{participant_id}_{type_series}.npz",
+            save_file_name,
             X=np.array(scalp_dataset.X, dtype=object),
             y=np.array(scalp_dataset.y),
             channel_names=np.array(scalp_dataset.channel_names, dtype=object),
@@ -347,24 +354,14 @@ def create_spectogram_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, pa
             dataset_type="ear"
         )
         np.savez(
-            f"data/dataset/preprocess_{participant_id}_ear.npz",
+            f"{save_dir}/spectogram_{participant_id}_ear.npz",
             X=np.array(ear_dataset.X, dtype=object),
             y=np.array(ear_dataset.y),
             channel_names=np.array(ear_dataset.channel_names, dtype=object),
             fs=ear_dataset.fs
         )
-    """
-    if scalp is not None:
-        X_scalp = np.array(X_scalp, dtype=object)
-        y_scalp = np.array(y_scalp)
-        np.savez(f"data/dataset/preprocess_{participant_id}_{type_series}.npz", X_scalp=X_scalp, y_scalp=y_scalp)
-    
-    if ear_eeg is not None:
-        X_ear = np.array(X_ear, dtype=object)
-        y_ear = np.array(y_ear)     
-        np.savez(f"data/dataset/preprocess_{participant_id}_ear.npz", X_ear=X_ear, y_ear=y_ear)
-    """
-def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_id, channel_names_scalp, channel_names_ear):
+
+def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_id, channel_names_scalp, channel_names_ear, filtered=False):
     print("Creating dataset...")
     X_scalp, y_scalp = [], []
     X_ear, y_ear = [], []
@@ -429,9 +426,15 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_i
             fs=250,
             dataset_type="scalp"
         )
-       
+        folder_subject = participant_id.split("_")[0]
+        save_dir = f"data/dataset/{folder_subject}"
+        os.makedirs(save_dir, exist_ok=True)
+        if filtered:
+            save_file_name = f"{save_dir}/filt_{participant_id}_{type_series}.npz"
+        else:
+            save_file_name = f"{save_dir}/{participant_id}_{type_series}.npz"
         np.savez(
-            f"data/dataset/{participant_id}_{type_series}.npz",
+            save_file_name,
             X=np.array(scalp_dataset.X, dtype=object),
             y=np.array(scalp_dataset.y),
             channel_names=np.array(scalp_dataset.channel_names, dtype=object),
@@ -447,24 +450,13 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_i
             dataset_type="ear"
         )
         np.savez(
-            f"data/dataset/{participant_id}_ear.npz",
+            f"{save_dir}/{participant_id}_ear.npz",
             X=np.array(ear_dataset.X, dtype=object),
             y=np.array(ear_dataset.y),
             channel_names=np.array(ear_dataset.channel_names, dtype=object),
             fs=ear_dataset.fs
         )
-    """
-    # Save to disk. use dtype=oject because samples have different sizes
-    if scalp is not None:
-        X_scalp = np.array(X_scalp, dtype=object)
-        y_scalp = np.array(y_scalp)
-        np.savez(f"data/dataset/{participant_id}_{type_series}.npz", X_scalp=X_scalp, y_scalp=y_scalp)
-    
-    if ear_eeg is not None:
-        X_ear = np.array(X_ear, dtype=object)
-        y_ear = np.array(y_ear)     
-        np.savez(f"data/dataset/{participant_id}_ear.npz", X_ear=X_ear, y_ear=y_ear)
-    """
+
 
 def convert_markers(csv_path, start_value=0.0):
     df = pd.read_csv(csv_path)
