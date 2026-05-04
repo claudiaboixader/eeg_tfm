@@ -16,6 +16,6 @@ CONFIG_PATHS = {
 
     "dataset_segments": base + 'data/dataset/',
 
-    "preprocessing": 'data/dataset'
+    "preprocessing": base + 'data/dataset'
 
 }

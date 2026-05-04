@@ -27,3 +27,9 @@ jupyter notebook --port=44002 --ip=$HOSTNAME --no-browser
 
 
 4. On VSCode paste the HOSTNAME address with the token when selecting a kernel
+
+# check quota usage
+getquota_work3.sh
+
+# load data to hcp
+scp -r "C:\Users\Claudia Boixader\Downloads\ear_eeg" s257386@login.hpc.dtu.dk:/work3/s257386/data/ear_eeg

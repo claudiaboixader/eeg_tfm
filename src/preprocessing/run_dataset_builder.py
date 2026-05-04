@@ -53,12 +53,15 @@ def dataset_builder_menu():
         else:
             break
     
+    """
+    # this is only to compute spectograms of whole signal
     while True:
         spectogram_data = input("Do you want to create a spectrogram of the data? (y/n): ").lower()
         if spectogram_data not in ['y', 'n']:
             print("Invalid input. Please enter 'y' for yes or 'n' for no.")
         else:
             break
+    """
 
     # align data and create dataset
     for i in list(range(len(eeg))):
@@ -87,6 +90,8 @@ def dataset_builder_menu():
             scalp_cropped = butter_bandpass_filter(scalp_cropped, fs, lowcut, highcut, order)
             filtered_data = True
 
+        """
+        # this is only to compute spectograms of whole signal
         if spectogram_data == 'y':
             create_spectogram_dataset(ear_eeg=ear_cropped if i == 0 else None, 
                            scalp=scalp_cropped, 
@@ -100,13 +105,15 @@ def dataset_builder_menu():
                            channel_names_ear=channel_names_ear,
                            type_series=CONFIG["type_series"][i],
                            filtered=filtered_data)
+        
         else:
-            create_dataset(ear_cropped if i == 0 else None, 
-                           scalp_cropped, 
-                           scalp_time, 
-                           markers_shifted, 
-                           CONFIG["type_series"][i],
-                           participant_id,
-                           channel_names_scalp, 
-                           channel_names_ear,
-                           filtered=filtered_data)
+        """
+        create_dataset(ear_cropped if i == 0 else None, 
+                        scalp_cropped, 
+                        scalp_time, 
+                        markers_shifted, 
+                        CONFIG["type_series"][i],
+                        participant_id,
+                        channel_names_scalp, 
+                        channel_names_ear,
+                        filtered=filtered_data)
