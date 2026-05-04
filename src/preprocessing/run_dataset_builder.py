@@ -1,5 +1,6 @@
 import os
 import numpy as np
+from config import CONFIG_PATHS
 from src.experiment.config_exp import CONFIG
 from src.preprocessing.utils_preprocessing import align_ear_scalp, butter_bandpass_filter, create_dataset, load_labels, create_spectogram_dataset
 from src.visualization.load_plot_data import edf_to_numpy, load_s3_markers, xdf_to_numpy
@@ -17,9 +18,8 @@ def dataset_builder_menu():
             continue
 
         # define paths
-        scalp_path = f"data/raw/scalp/{participant_id}.xdf"
-        ear_path = f"data/raw/ear/{participant_id}.edf"
-        #labels_path = f"output/experiment_labels/{participant_id}.csv"
+        scalp_path = CONFIG_PATHS['raw_read']['scalp_path'] + participant_id + '.xdf'
+        ear_path = CONFIG_PATHS['raw_read']['ear_path'] + participant_id + '.edf'
     
         if not os.path.exists(scalp_path) or not os.path.exists(ear_path):
             print("File not found. Please check the participant ID and try again.")

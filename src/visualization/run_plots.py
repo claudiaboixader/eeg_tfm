@@ -1,6 +1,8 @@
 
 from scipy import fft
+import re
 import numpy as np
+from config import CONFIG_PATHS
 from src.visualization.load_plot_data import edf_to_numpy, load_s3_markers, plot_multichannel_scalp, plot_fft, plot_eeg_ear, plot_segment_data, xdf_to_numpy
 import os
 
@@ -37,15 +39,15 @@ def visualization_menu():
                 continue
 
             # define paths
-            scalp_path = f"data/raw/scalp/{participant_id}.xdf"
-            ear_path = f"data/raw/ear/{participant_id}.edf"
-        
+            scalp_path = CONFIG_PATHS['raw_read']['scalp_path'] + participant_id + '.xdf'
+            ear_path = CONFIG_PATHS['raw_read']['ear_path'] + participant_id + '.edf'
             if not os.path.exists(scalp_path) and not os.path.exists(ear_path):
                 print("File not found. Please check the participant ID and try again.")
             else:
                 existing_participant = True
 
         eeg_1, eeg_2, eeg_3, eeg_1_ts, eeg_2_ts, eeg_3_ts, markers, channel_names_scalp = xdf_to_numpy(xdf_file=scalp_path)
+        # exception on sub03_d1 because no markers were recorded from 2n trial
         if participant_id.split("_")[0].lower() == "sub03" and participant_id.split("_")[-1].lower() == "d1":
             markers = load_s3_markers(init_time=eeg_1_ts[0])
         eeg, acc, channel_names_ear = edf_to_numpy(edf_file=ear_path)
@@ -115,10 +117,9 @@ def raw_filtered_fft_menu(eeg, timestamps, markers, file_name, fft_=False, chann
 
         if mode == "1":
             print("Mode 1: Plot Specific Channels")
-            choice = input("Type the channel names to plot (comma-separated, e.g., Fp1, Fp2): ")
+            choice = input("Type the channel names to plot (comma-separated, available option: Fp1, Fp2, C3, C4, T5, T6, O1, O2): ")
             try:
                 chs = [ch.strip() for ch in choice.split(",")]
-                #channel_idxs = [np.where(channel_names == ch)[0][0] for ch in chs]
                 if any(ch not in channel_names for ch in chs):
                     raise ValueError
             except ValueError:
@@ -126,8 +127,8 @@ def raw_filtered_fft_menu(eeg, timestamps, markers, file_name, fft_=False, chann
                 continue
             if not fft_:
                 print(f"Plotting scalp EEG for channels {chs}")
-
-                plot_multichannel_scalp(eeg, timestamps, markers, channels_to_plot=chs, all_channels=channel_names, mode="stacked", save_path=f"output/plots/scalp/{file_name}_ch_{'_'.join(map(str, chs))}.png")
+                output_scalp = CONFIG_PATHS['visualization_output']['scalp_path'] + file_name + '_ch_' + '_'.join(map(str, chs)) + '.png'
+                plot_multichannel_scalp(eeg, timestamps, markers, channels_to_plot=chs, all_channels=channel_names, mode="stacked", save_path=output_scalp)
             else:
                 print(f"Plotting FFT for channels {chs}")
                 #plot_fft(np.fft.fft(eeg[:, channel_idxs], axis=0), freqs=np.fft.fftfreq(eeg.shape[0], d=(timestamps[1]-timestamps[0])), channel_indices=channel_idxs)
@@ -135,11 +136,13 @@ def raw_filtered_fft_menu(eeg, timestamps, markers, file_name, fft_=False, chann
 
         elif mode == "2":
             print("Mode 2: Plot All Channels")
-            plot_multichannel_scalp(eeg, timestamps, markers, channels_to_plot=channel_names, all_channels=channel_names, mode="stacked", save_path=f"output/plots/scalp/{file_name}_all_channels.png")
+            output_scalp = CONFIG_PATHS['visualization_output']['scalp_path'] + file_name + '_all_channels.png'
+            plot_multichannel_scalp(eeg, timestamps, markers, channels_to_plot=channel_names, all_channels=channel_names, mode="stacked", save_path=output_scalp)
         
         elif mode == "3":
             print("Mode 3: Plot All Channels Overlayed")
-            plot_multichannel_scalp(eeg, timestamps, markers, channels_to_plot=channel_names, all_channels=channel_names, mode="overlay", save_path=f"output/plots/scalp/{file_name}_overlay.png")
+            output_scalp = CONFIG_PATHS['visualization_output']['scalp_path'] + file_name + '_overlay.png'
+            plot_multichannel_scalp(eeg, timestamps, markers, channels_to_plot=channel_names, all_channels=channel_names, mode="overlay", save_path=output_scalp)
         
         elif mode == "4" and fft_:
             print("Mode 4: Plot Average Spectrum")
@@ -181,30 +184,33 @@ def ear_menu(eeg, acc, channel_names, participant_name):
                     continue
                 print(f"Plotting ear EEG for channels {channels}")
                 fs=250
+                output_ear = CONFIG_PATHS['visualization_output']['ear_path'] + participant_name + '_ch_' + '_'.join(map(str, channels)) + '.png'
                 plot_eeg_ear(eeg=eeg, 
                             fs=fs, 
                             channels_to_plot = channels,
                             all_channels = channel_names,
-                            save_path=f"output/plots/ear/{participant_name}_ch_{'_'.join(map(str, channels))}.png", 
+                            save_path=output_ear, 
                             mode="stacked")
                 break       
         elif mode == "2":
             print("Mode 2: Plot All Channels")
             fs=250
+            output_ear = CONFIG_PATHS['visualization_output']['ear_path'] + participant_name + '_all_channels.png'
             plot_eeg_ear(eeg=eeg, 
                          fs=fs, 
                          channels_to_plot = channel_names,
                          all_channels = channel_names,
-                         save_path=f"output/plots/ear/{participant_name}_all_channels.png", 
+                         save_path=output_ear,
                          mode="stacked")
         elif mode == "3":
             print("Mode 3: Plot All Channels Overlayed")
             fs=250
+            output_ear = CONFIG_PATHS['visualization_output']['ear_path'] + participant_name + '_overlay.png'
             plot_eeg_ear(eeg=eeg, 
                          fs=fs, 
                          channels_to_plot = channel_names,
                          all_channels = channel_names,
-                         save_path=f"output/plots/ear/{participant_name}_overlay.png", 
+                         save_path=output_ear, 
                          mode="overlay")
         elif mode == "4":
             print("Mode 4: Go Back")
@@ -218,8 +224,9 @@ def dataset_segments_menu():
     print("--------------------------------------------------\n")
     while True:
         print("\nType the name of the dataset:\n")
-        dataset_name = input("Dataset name (e.g., dataset/preprocess_sub01_t1_d1_raw): ")
-        dataset_path = f"data/{dataset_name}.npz"
+        dataset_name = input("Dataset name (e.g., preprocess_sub01_t1_d1_raw): ")
+        participant_num = re.search(r"sub(\d+)", dataset_name).group(1)
+        dataset_path = CONFIG_PATHS['dataset_segments'] + 'sub' + participant_num + '/' + dataset_name + '.npz'
         if not os.path.exists(dataset_path):
             print(f"File not found. Please check the dataset name and try again.")
             continue

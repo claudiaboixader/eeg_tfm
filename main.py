@@ -1,5 +1,6 @@
 import warnings
 import os
+from config import CONFIG_PATHS
 import src.preprocessing.run_preprocessing as run_preprocessing
 import src.preprocessing.run_dataset_builder as run_dataset_builder
 import src.experiment.run_experiment as run_experiment
@@ -45,9 +46,8 @@ if __name__ == "__main__":
         elif mode == "5":
             print("Mode 5: Validate data")
             while True:
-                base_path = r"data/raw/ear/"
-                file_path = input("Type the file name of the EDF file from data/raw/ear/ to validate (e.g., sub01_t1_d1.edf): ")
-                ear_path = os.path.join(base_path, file_path) + ".edf"
+                file_path = input("Type the file name of the EDF file from data/raw/ear/ to validate (e.g., sub01_t1_d1): ")
+                ear_path = os.path.join(CONFIG_PATHS['validate_edf_path'], file_path) + ".edf"
                 if not os.path.exists(ear_path):
                     print("File not found. Please check the path and try again.")
                 else:

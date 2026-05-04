@@ -3,6 +3,7 @@ import os
 import numpy as np
 import pandas as pd
 from src.experiment.config_exp import CONFIG
+from config import CONFIG_PATHS
 from scipy.signal import butter, sosfiltfilt, lfilter, stft
 from skimage.transform import resize
 from collections import Counter
@@ -80,21 +81,6 @@ def butter_bandpass_filter(data, fs=250, lowcut=1, highcut=50, order=6):
 
     return sosfiltfilt(sos, data, axis=0)
 
-"""def butter_bandpass(lowcut, highcut, fs, order=5):
-    nyq = 0.5 * fs
-    low = lowcut / nyq
-    high = highcut / nyq
-    b, a = butter(order, [low, high], btype='band')
-    return b, a
-
-def bandpass_filter(data, lowcut=8, highcut=30, fs=250, order=5):
-    b, a = butter_bandpass(lowcut, highcut, fs, order=order)
-    y = lfilter(b, a, data, axis=-1)
-    return y
-
-def common_average_reference(data):
-    return data - np.mean(data, axis=1, keepdims=True)
-"""
 def extract_channels(data, channel_names, selected_channels):
     cleaned = [ch.lower().replace('eeg:', '').replace('eeg-', '').strip() for ch in channel_names]
     selected = [ch.lower() for ch in selected_channels]
@@ -128,11 +114,7 @@ def extract_band_spectrogram(Sxx, f, band_low, band_high):
 def resize_spectrogram(spec, target_shape):
     return resize(spec, target_shape, mode='reflect', anti_aliasing=True)
 
-"""def filtering_pipeline(data, lowcut=8, highcut=30, fs=250, order=5):
-    data_car = common_average_reference(data)
-    return bandpass_filter(data_car, lowcut, highcut, fs, order)
 
-"""
 def crop_window_scalp(eeg, ts, markers, start_time=0, window_size=None):
     start_idx = np.searchsorted(ts, start_time)
     end_idx = np.searchsorted(ts, start_time + window_size)
@@ -348,7 +330,7 @@ def create_spectogram_dataset(
         return X_scalp, y_scalp, X_ear, y_ear
     
     folder_subject = participant_id.split("_")[0]
-    save_dir = f"data/dataset/{folder_subject}"
+    save_dir = CONFIG_PATHS['preprocessing'] + folder_subject
     os.makedirs(save_dir, exist_ok=True)
 
     # save scalp
@@ -521,7 +503,7 @@ def create_spectogram_dataset_1(ear_eeg, scalp, scalp_ts, markers, type_series, 
     scalp_dataset = None
 
     folder_subject = participant_id.split("_")[0]
-    save_dir = f"data/dataset/{folder_subject}"
+    save_dir = CONFIG_PATHS['preprocessing'] + folder_subject
     os.makedirs(save_dir, exist_ok=True)
 
     if scalp is not None:
@@ -622,7 +604,7 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_i
     scalp_dataset = None
 
     folder_subject = participant_id.split("_")[0]
-    save_dir = f"data/dataset/{folder_subject}"
+    save_dir = CONFIG_PATHS['preprocessing'] + folder_subject
     os.makedirs(save_dir, exist_ok=True)
 
     if scalp is not None:
