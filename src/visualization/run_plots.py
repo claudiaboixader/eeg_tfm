@@ -232,8 +232,9 @@ def dataset_segments_menu():
             continue
 
         data = np.load(dataset_path, allow_pickle=True)
-        if dataset_name.split("_")[-1] == "ear":
-            plot_segment_data(data, segment_number, dataset_name, type_dataset="ear")
+        type_dataset = data['type']
+        if type_dataset == "ear":
+            plot_segment_data(data, segment_number, dataset_name, type_dataset)
         else:
-            plot_segment_data(data, segment_number, dataset_name, type_dataset="scalp")
+            plot_segment_data(data, segment_number, dataset_name, type_dataset)
         break

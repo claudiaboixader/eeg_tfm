@@ -1,5 +1,7 @@
 ## Connection Steps
 
+/dtu/3d-imaging-center/courses/conda/miniconda3/bin/python -m venv .tfm
+
 1. Open a terminal:
 bash
 ssh s257386@login2.hpc.dtu.dk

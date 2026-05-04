@@ -47,7 +47,7 @@ def dataset_builder_menu():
     #print("Labels loaded:", labels)
 
     while True:
-        filter_data = input("Do you want to apply filtering to the data? (y/n): ").lower()
+        filter_data = input("Do you want to apply butterworth filtering to the data? (y/n): ").lower()
         if filter_data not in ['y', 'n']:
             print("Invalid input. Please enter 'y' for yes or 'n' for no.")
         else:
@@ -88,14 +88,17 @@ def dataset_builder_menu():
             filtered_data = True
 
         if spectogram_data == 'y':
-            create_spectogram_dataset(ear_cropped if i == 0 else None, 
-                           scalp_cropped, 
-                           scalp_time, 
-                           markers_shifted, 
-                           CONFIG["type_series"][i],
-                           participant_id, 
-                           channel_names_scalp, 
-                           channel_names_ear,
+            create_spectogram_dataset(ear_eeg=ear_cropped if i == 0 else None, 
+                           scalp=scalp_cropped, 
+                           scalp_ts=scalp_time, 
+                           markers=markers_shifted, 
+                           presegmented_scalp=None,
+                           presegmented_ear=None,
+                           fs=250,
+                           participant_id=participant_id, 
+                           channel_names_scalp=channel_names_scalp, 
+                           channel_names_ear=channel_names_ear,
+                           type_series=CONFIG["type_series"][i],
                            filtered=filtered_data)
         else:
             create_dataset(ear_cropped if i == 0 else None, 

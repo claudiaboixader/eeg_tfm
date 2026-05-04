@@ -9,12 +9,12 @@ from collections import Counter
 import matplotlib.pyplot as plt
 
 class EEGDataset:
-    def __init__(self, X, y, channel_names=None, fs=250, dataset_type="scalp"):
+    def __init__(self, X, y, channel_names=None, fs=250, type="scalp"):
         self.X = X
         self.y = y
         self.channel_names = channel_names
         self.fs = fs
-        self.type = dataset_type
+        self.type = type
 
     def __len__(self):
         return len(self.X)
@@ -203,7 +203,205 @@ def align_ear_scalp(ear_eeg, eeg_1, eeg_1_ts, markers, ear_init_ts):
     
     return scalp_cropped, scalp_time, ear_cropped, ear_time, markers_shifted
 
-def create_spectogram_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_id, channel_names_scalp, channel_names_ear, filtered=False):
+def build_spectrogram(segment, fs, selected_channels):
+    channel_imgs = []
+
+    for ch in selected_channels:
+        sig = segment[:, ch]
+
+        f, t, Sxx = stft_spectrogram(sig, fs=fs, window_size=62, overlap=50)
+
+        mu = extract_band_spectrogram(Sxx, f, 8, 14)
+        mu = resize_spectrogram(mu, (20, 32))
+
+        beta = extract_band_spectrogram(Sxx, f, 16, 30)
+        beta = resize_spectrogram(beta, (20, 32))
+
+        combined = np.vstack([mu, beta])
+        channel_imgs.append(combined)
+
+    img = np.vstack(channel_imgs)
+    img = np.repeat(img[:, :, np.newaxis], 3, axis=-1)
+    img = (img - np.mean(img)) / (np.std(img) + 1e-6)
+
+    return img
+
+def create_spectogram_dataset(
+    ear_eeg=None,
+    scalp=None,
+    scalp_ts=None,
+    markers=None,
+    presegmented_scalp=None,
+    presegmented_ear=None,
+    fs=250,
+    participant_id=None,
+    channel_names_scalp=None,
+    channel_names_ear=None,
+    type_series=None,
+    filtered=False
+):
+
+    print("Creating spectrogram dataset...")
+
+    X_scalp, y_scalp = [], []
+    X_ear, y_ear = [], []
+
+    # =========================
+    # MODE 1: raw signals
+    # =========================
+    if presegmented_scalp is None and scalp is not None:
+        print("Mode: raw scalp signal")
+
+        for i in range(len(markers) - 1):
+            m0, m1 = markers[i], markers[i + 1]
+
+            t0, t1 = float(m0["time"]), float(m1["time"])
+            label = int(m0["label"])
+
+            if t1 <= t0:
+                continue
+
+            scalp_seg, _, markers_sh = crop_window_scalp(
+                eeg=scalp,
+                ts=scalp_ts,
+                markers=markers,
+                start_time=t0,
+                window_size=t1 - t0
+            )
+
+            if label != CONFIG['markers']['start_finish']:
+                segments = sliding_window_segments(
+                    scalp_seg, int(2 * fs), int(0.1 * fs)
+                )
+
+                for segment in segments:
+                    img = build_spectrogram(segment, fs, [0,1,2,3,4,5,6,7])
+                    X_scalp.append(img)
+                    y_scalp.append(label)
+
+    # =========================
+    # MODE 2: presegmented scalp
+    # =========================
+    elif presegmented_scalp is not None:
+        print("Mode: presegmented scalp dataset")
+        X = presegmented_scalp[0]
+        y = presegmented_scalp[1]
+        for i, label in enumerate(y):
+            segment = X[i]
+            if label == CONFIG['markers']['start_finish']:
+                continue
+
+            img = build_spectrogram(segment, fs, [0,1,2,3,4,5,6,7])
+            X_scalp.append(img)
+            y_scalp.append(label)
+
+    # =========================
+    # EAR (same logic)
+    # =========================
+    if presegmented_ear is None and ear_eeg is not None:
+        print("Mode: raw ear signal")
+
+        for i in range(len(markers) - 1):
+            m0, m1 = markers[i], markers[i + 1]
+
+            t0, t1 = float(m0["time"]), float(m1["time"])
+            label = int(m0["label"])
+
+            if t1 <= t0:
+                continue
+
+            ear_seg, _ = crop_window_ear(
+                eeg=ear_eeg,
+                fs=fs,
+                start_time=t0,
+                window_size=t1 - t0
+            )
+
+            if label != CONFIG['markers']['start_finish']:
+                segments = sliding_window_segments(
+                    ear_seg, int(2 * fs), int(0.1 * fs)
+                )
+
+                for segment in segments:
+                    img = build_spectrogram(segment, fs, [0,1,2,3])
+                    X_ear.append(img)
+                    y_ear.append(label)
+
+    elif presegmented_ear is not None:
+        print("Mode: presegmented ear dataset")
+        X = presegmented_ear[0]
+        y = presegmented_ear[1]
+        for i, label in enumerate(y):
+            segment = X[i]
+            if label == CONFIG['markers']['start_finish']:
+                continue
+
+            img = build_spectrogram(segment, fs, [0,1,2,3])
+            X_ear.append(img)
+            y_ear.append(label)
+
+    # =========================
+    # SAVE
+    # =========================
+
+    if participant_id is None:
+        return X_scalp, y_scalp, X_ear, y_ear
+    
+    folder_subject = participant_id.split("_")[0]
+    save_dir = f"data/dataset/{folder_subject}"
+    os.makedirs(save_dir, exist_ok=True)
+
+    # save scalp
+    if len(X_scalp) > 0:
+        scalp_dataset = EEGDataset(
+            X_scalp,
+            y_scalp,
+            channel_names=channel_names_scalp[:8],
+            fs=fs,
+            type="scalp"
+        )
+
+        filename = (
+            f"{save_dir}/filt_spectogram_{participant_id}_{type_series}.npz"
+            if filtered
+            else f"{save_dir}/spectogram_{participant_id}_{type_series}.npz"
+        )
+
+        np.savez(
+            filename,
+            X=np.array(scalp_dataset.X, dtype=object),
+            y=np.array(scalp_dataset.y),
+            channel_names=np.array(scalp_dataset.channel_names, dtype=object),
+            fs=scalp_dataset.fs,
+            type=scalp_dataset.type
+        )
+
+    # save ear
+    if len(X_ear) > 0:
+        ear_dataset = EEGDataset(
+            X_ear,
+            y_ear,
+            channel_names=channel_names_ear[:4],
+            fs=fs,
+            type="ear"
+        )
+
+        filename = (
+            f"{save_dir}/filt_spectogram_{participant_id}_ear.npz"
+            if filtered
+            else f"{save_dir}/spectogram_{participant_id}_ear.npz"
+        )
+
+        np.savez(
+            filename,
+            X=np.array(ear_dataset.X, dtype=object),
+            y=np.array(ear_dataset.y),
+            channel_names=np.array(ear_dataset.channel_names, dtype=object),
+            fs=ear_dataset.fs,
+            type=ear_dataset.type
+        )
+
+def create_spectogram_dataset_1(ear_eeg, scalp, scalp_ts, markers, type_series, participant_id, channel_names_scalp, channel_names_ear, filtered=False):
     print("Creating dataset...")
     X_scalp, y_scalp = [], []
     X_ear, y_ear = [], []
@@ -232,7 +430,7 @@ def create_spectogram_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, pa
         stft_overlap = 50
         # SCALP SEGMENT
         if scalp is not None:
-            print(f"Processing segment {i+1} with label {label} from {t0:.2f}s to {t1:.2f}s")
+            print(f"Processing segment {i+1} with label {label}")
             scalp_seg, _, markers_sh = crop_window_scalp(
                 eeg=scalp,
                 ts=scalp_ts,
@@ -322,17 +520,18 @@ def create_spectogram_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, pa
     ear_dataset = None
     scalp_dataset = None
 
+    folder_subject = participant_id.split("_")[0]
+    save_dir = f"data/dataset/{folder_subject}"
+    os.makedirs(save_dir, exist_ok=True)
+
     if scalp is not None:
         scalp_dataset = EEGDataset(
             X_scalp,
             y_scalp,
             channel_names=channel_names_scalp[:8],
             fs=250,
-            dataset_type="scalp"
+            type="scalp"
         )
-        folder_subject = participant_id.split("_")[0]
-        save_dir = f"data/dataset/{folder_subject}"
-        os.makedirs(save_dir, exist_ok=True)
         if filtered:
             save_file_name = f"{save_dir}/filt_spectogram_{participant_id}_{type_series}.npz"
         else:
@@ -351,10 +550,14 @@ def create_spectogram_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, pa
             y_ear,
             channel_names=channel_names_ear[:4],
             fs=250,
-            dataset_type="ear"
+            type="ear"
         )
+        if filtered:
+            save_file_name = f"{save_dir}/filt_spectogram_{participant_id}_ear.npz"
+        else:
+            save_file_name = f"{save_dir}/spectogram_{participant_id}_ear.npz"
         np.savez(
-            f"{save_dir}/spectogram_{participant_id}_ear.npz",
+            save_file_name,
             X=np.array(ear_dataset.X, dtype=object),
             y=np.array(ear_dataset.y),
             channel_names=np.array(ear_dataset.channel_names, dtype=object),
@@ -418,17 +621,18 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_i
     ear_dataset = None
     scalp_dataset = None
 
+    folder_subject = participant_id.split("_")[0]
+    save_dir = f"data/dataset/{folder_subject}"
+    os.makedirs(save_dir, exist_ok=True)
+
     if scalp is not None:
         scalp_dataset = EEGDataset(
             X_scalp,
             y_scalp,
             channel_names=channel_names_scalp[:8],
             fs=250,
-            dataset_type="scalp"
+            type="scalp"
         )
-        folder_subject = participant_id.split("_")[0]
-        save_dir = f"data/dataset/{folder_subject}"
-        os.makedirs(save_dir, exist_ok=True)
         if filtered:
             save_file_name = f"{save_dir}/filt_{participant_id}_{type_series}.npz"
         else:
@@ -438,7 +642,8 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_i
             X=np.array(scalp_dataset.X, dtype=object),
             y=np.array(scalp_dataset.y),
             channel_names=np.array(scalp_dataset.channel_names, dtype=object),
-            fs=scalp_dataset.fs
+            fs=scalp_dataset.fs,
+            type=scalp_dataset.type
         )
 
     if ear_eeg is not None:
@@ -447,14 +652,19 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_i
             y_ear,
             channel_names=channel_names_ear[:4],
             fs=250,
-            dataset_type="ear"
+            type="ear"
         )
+        if filtered:
+            save_file_name = f"{save_dir}/filt_{participant_id}_ear.npz"
+        else:
+            save_file_name = f"{save_dir}/{participant_id}_ear.npz"
         np.savez(
-            f"{save_dir}/{participant_id}_ear.npz",
+            save_file_name,
             X=np.array(ear_dataset.X, dtype=object),
             y=np.array(ear_dataset.y),
             channel_names=np.array(ear_dataset.channel_names, dtype=object),
-            fs=ear_dataset.fs
+            fs=ear_dataset.fs,
+            type=ear_dataset.type
         )
 
 

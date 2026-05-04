@@ -357,6 +357,7 @@ def plot_segment_data(data, segment_number, dataset_name, type_dataset="scalp"):
     y = data["y"] # shape (n_samples,)
     channel_names = np.array(data["channel_names"])
     print("Dataset loaded:")
+    print("channels", channel_names)
     label_indices = np.where(y == int(segment_number))[0]
 
     if len(label_indices) == 0:
