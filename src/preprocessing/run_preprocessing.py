@@ -36,7 +36,7 @@ def preprocessing_menu():
                         target_duration=int(CONFIG_PREPROCESSING['total_stim_time']) - discarded_time,
                         sampling_rate=250)
 
-    if data_type == "ear" and CONFIG_PREPROCESSING['spectogram']:
+    if data_type == "ear"and CONFIG_PREPROCESSING['spectogram']:
         _, _, X, y = create_spectogram_dataset(presegmented_ear=(X,y),
                                   fs=250,
                                   participant_id=None)

@@ -118,13 +118,16 @@ def resize_spectrogram(spec, target_shape):
 def crop_window_scalp(eeg, ts, markers, start_time=0, window_size=None):
     start_idx = np.searchsorted(ts, start_time)
     end_idx = np.searchsorted(ts, start_time + window_size)
-    
     if start_idx > end_idx:
         raise ValueError("Start time is after end time.")
     
     cropped = eeg[start_idx:end_idx, :]
     cropped_ts = ts[start_idx:end_idx]
 
+    # check if tehre is missing timestamps/data in eeg (due to bad recording)
+    if len(cropped) == 0 or len(cropped_ts) == 0:
+        return np.array([]), np.array([]), np.array([])
+   
     # Shift everything to start at 0
     t0 = cropped_ts[0]
     ts_end = cropped_ts[-1]
@@ -175,6 +178,9 @@ def align_ear_scalp(ear_eeg, eeg_1, eeg_1_ts, markers, ear_init_ts):
     print(f"window time: {t1:.2f}s to {tend:.2f}s, total duration: {tend-t1:.2f}s")
     if eeg_1 is not None:
         scalp_cropped, scalp_time, markers_shifted = crop_window_scalp(eeg=eeg_1, ts=eeg_1_ts, markers=markers, start_time=t1, window_size=tend-t1)
+        if not scalp_cropped.any():
+            print(scalp_cropped)
+            raise ValueError("No enough data")
         #plot_eeg_scalp(eeg=scalp_cropped, timestamps=scalp_time, markers=markers_shifted, channel_index=0, save_path=f"output/plots/test_scalp_init_crop.png")
     
     # ear: keep window from experiment start (manual annotated time) and duration = (duration of experiment = same as scalp)
@@ -250,6 +256,9 @@ def create_spectogram_dataset(
                 start_time=t0,
                 window_size=t1 - t0
             )
+            if not scalp_seg.any():
+                print(f"Skipping segment {i+1}, no enough data in segment")  
+                continue
 
             if label != CONFIG['markers']['start_finish']:
                 segments = sliding_window_segments(
@@ -420,6 +429,9 @@ def create_spectogram_dataset_1(ear_eeg, scalp, scalp_ts, markers, type_series, 
                 start_time=t0,
                 window_size=t1-t0
             )
+            if not scalp_seg.any():
+                print(f"Skipping segment {i+1}, no enough data in segment")  
+                continue
             if label != CONFIG['markers']['start_finish']: # skip start condition
                 segments = sliding_window_segments(scalp_seg, sliding_window_samples, sliding_step_samples)
                 selected_channels=[0, 1, 2, 3, 4, 5, 6, 7]
@@ -574,6 +586,9 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_i
                 start_time=t0,
                 window_size=t1-t0
             )
+            if not scalp_seg.any():
+                print(f"Skipping segment {i+1}, label {label}, no enough data in segment")  
+                continue
             X_scalp.append(scalp_seg)
             y_scalp.append(label)
             #plot_eeg_scalp(scalp_seg, scalp_ts, markers=markers_sh, channel_index=0, save_path=f"output/plots/scalp/{participant_id}_{type_series}_segment_{i+1}.png")

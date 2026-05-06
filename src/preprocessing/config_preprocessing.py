@@ -17,6 +17,10 @@ CONFIG_PREPROCESSING = {
     "discarded_time": 1,
     "total_stim_time": 4,
 
+    # discard samples which are shorter than expected (maybe due to error while recording)
+
+    # separate movement vs non movement trials 
+
     # create spectogram images from each labeled sample
     "spectogram": True
 }

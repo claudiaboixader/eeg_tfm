@@ -71,7 +71,6 @@ def dataset_builder_menu():
             eeg_ts[i], 
             markers, 
             ear_init_ts)
-        
         # filter ear data only once (if i == 0)
         # filter scalp data always (if filter_data = 'y')
         fs = 250
