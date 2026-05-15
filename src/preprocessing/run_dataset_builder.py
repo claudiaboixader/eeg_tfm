@@ -74,9 +74,9 @@ def dataset_builder_menu():
         # filter ear data only once (if i == 0)
         # filter scalp data always (if filter_data = 'y')
         fs = 250
-        lowcut = 1
+        lowcut = 5
         highcut = 50
-        order = 6
+        order = 4
         filtered_data = False
         if filter_data == 'y' and i == 0:
             # Apply filtering to ear_cropped here
