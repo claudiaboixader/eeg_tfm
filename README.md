@@ -32,8 +32,7 @@ jupyter notebook --port=44002 --ip=$HOSTNAME --no-browser
 getquota_work3.sh
 
 # load data to hcp
-scp -r "C:\Users\Claudia Boixader\Desktop\eeg\data\raw\ear\sub05_t1_d1.edf" s257386@login.hpc.dtu.dk:/work3/s257386/data/raw/scalp
-
+scp -r "C:\Users\Claudia Boixader\Desktop\eeg\data\raw\scalp\sub01_tt_*.xdf" s257386@login.hpc.dtu.dk:/work3/s257386/data/raw/scalp
 
 # copy created datasets from hpc to tfm directory
-scp -r s257386@login.hpc.dtu.dk:/work3/s257386/data/dataset/sub05 "C:\Users\Claudia Boixader\Desktop\eeg\data\dataset" 
+scp -r s257386@login.hpc.dtu.dk:/work3/s257386/data/dataset/sub01/eyes_*_tt_*.npz "C:\Users\Claudia Boixader\Desktop\eeg\data\dataset\sub01" 

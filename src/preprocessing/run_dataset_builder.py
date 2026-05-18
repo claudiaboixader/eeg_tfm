@@ -74,7 +74,7 @@ def dataset_builder_menu():
         # filter ear data only once (if i == 0)
         # filter scalp data always (if filter_data = 'y')
         fs = 250
-        lowcut = 5
+        lowcut = 1
         highcut = 50
         order = 4
         filtered_data = False
@@ -89,24 +89,6 @@ def dataset_builder_menu():
             scalp_cropped = butter_bandpass_filter(scalp_cropped, fs, lowcut, highcut, order)
             filtered_data = True
 
-        """
-        # this is only to compute spectograms of whole signal
-        if spectogram_data == 'y':
-            create_spectogram_dataset(ear_eeg=ear_cropped if i == 0 else None, 
-                           scalp=scalp_cropped, 
-                           scalp_ts=scalp_time, 
-                           markers=markers_shifted, 
-                           presegmented_scalp=None,
-                           presegmented_ear=None,
-                           fs=250,
-                           participant_id=participant_id, 
-                           channel_names_scalp=channel_names_scalp, 
-                           channel_names_ear=channel_names_ear,
-                           type_series=CONFIG["type_series"][i],
-                           filtered=filtered_data)
-        
-        else:
-        """
         create_dataset(ear_cropped if i == 0 else None, 
                         scalp_cropped, 
                         scalp_time, 

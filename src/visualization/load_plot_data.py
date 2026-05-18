@@ -45,7 +45,7 @@ def xdf_to_numpy(xdf_file):
     streams, header = pyxdf.load_xdf(xdf_file)
 
     # Extract channel names from EEG stream
-    channel_names = np.array(["Fp1", "Fp2", "C3", "C4", "T5", "T6", "O1", "O2"]) 
+    channel_names = np.array(["Cz", "C4", "C3", "Fz", "F4", "F3", "Fp2", "Fp1"]) 
 
     # Initialize variables
     eeg_1, eeg_1_ts = None, None
