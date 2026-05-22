@@ -22,6 +22,14 @@ def edf_to_numpy(edf_file):
     n_signals = f.signals_in_file
     channel_names = f.getSignalLabels()
 
+    print("\n--- EDF file metadata ---")
+    for i in range(min(4, n_signals)): 
+        unitat = f.getPhysicalDimension(i)
+        max_fisic = f.getPhysicalMaximum(i)
+        min_fisic = f.getPhysicalMinimum(i)
+        print(f"Channel {i} ({channel_names[i]}): Units= '{unitat}' | Maxx & min values = {min_fisic} a {max_fisic}")
+    print("-----------------------------------\n")
+
     # Read all signals into a numpy array
     signals = []
     for i in range(n_signals):
@@ -45,7 +53,7 @@ def xdf_to_numpy(xdf_file):
     streams, header = pyxdf.load_xdf(xdf_file)
 
     # Extract channel names from EEG stream
-    channel_names = np.array(["Cz", "C4", "C3", "Fz", "F4", "F3", "Fp2", "Fp1"]) 
+    channel_names = np.array(['Cz', 'C4', 'C3', 'Fz', 'F4', 'F3', 'T6', 'T5']) 
 
     # Initialize variables
     eeg_1, eeg_1_ts = None, None
@@ -78,6 +86,16 @@ def xdf_to_numpy(xdf_file):
                 label = stream['time_series'][idx][0]  # marker label is a string
                 markers.append({'time': t, 'label': label})
             print(f"Loaded {len(markers)} markers")
+
+    # --- ADD SCALE FACTOR CORRECTION HERE ---
+    # Official OpenBCI scale factor for Cyton board (Volts) multiplied by 1,000,000 to get microvolts (uV)
+    amplifier_gain = 24
+    openbci_scale_uV = (4.5 / (amplifier_gain * (2**23 - 1))) * 1e6
+    
+    # Scale your arrays if they aren't already scaled inside xdf_to_numpy/edf_to_numpy
+    print("Scaling scalp raw integers to microvolts (uV)...")
+    eeg_1 = eeg_1 * openbci_scale_uV
+
     return eeg_1, eeg_2, eeg_3, eeg_1_ts, eeg_2_ts, eeg_3_ts, markers, channel_names
 
 

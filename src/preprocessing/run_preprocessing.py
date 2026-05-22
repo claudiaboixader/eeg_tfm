@@ -2,7 +2,7 @@ import numpy as np
 import os
 from src.preprocessing.config_preprocessing import CONFIG_PREPROCESSING
 from src.experiment.config_exp import CONFIG
-from src.preprocessing.utils_preprocessing import EEGDataset, create_spectogram_dataset, filter_labels, trim_signals
+from src.preprocessing.utils_preprocessing import EEGDataset, create_spectogram_dataset, filter_labels, filter_rest_by_duration, trim_signals
 
 def preprocessing_menu():
     print("Preprocessing data...")
@@ -28,13 +28,34 @@ def preprocessing_menu():
         labels_to_keep = [CONFIG['markers'][label] for label in CONFIG_PREPROCESSING['labels_to_keep']] 
         X, y, = filter_labels(X, y, labels_to_keep)
 
+    if 'rest' in CONFIG_PREPROCESSING['labels_to_keep'] and (not CONFIG_PREPROCESSING['rest_short'] or not CONFIG_PREPROCESSING['rest_long']):
+        X, y = filter_rest_by_duration(X, y, CONFIG_PREPROCESSING)
+    
+    if CONFIG_PREPROCESSING['remove_short_trials']:
+        sfreq = 250
+        # Create a reverse lookup: {1: 'left', 2: 'right', 3: 'rest'}
+        id_to_label_name = {v: k for k, v in CONFIG['markers'].items()}
+        keep_mask = np.ones(len(y), dtype=bool)
+
+        for i, (trial, label_id) in enumerate(zip(X, y)):
+            label_name = id_to_label_name[label_id]
+            
+            # Get the expected time for THIS specific label
+            expected_time = CONFIG_PREPROCESSING['total_stim_time'][label_name] + CONFIG_PREPROCESSING['discarded_time'][label_name]
+            expected_samples = int(expected_time * sfreq)
+            
+            # Assumes time is the last axis of the trial
+            if trial.shape[0] < expected_samples:        
+                print(f"[REMOVING] Sample {i} ({label_name}): length {trial.shape[-1]} < expected {expected_samples}")
+                keep_mask[i] = False
+        # Apply the mask simultaneously to X and y without index shifting bugs
+        X = X[keep_mask]
+        y = y[keep_mask]
+
     # TRIM SIGNALS discard first second of each and standarize duration
     # standarization is done by discrding init miliseconds
-    if CONFIG_PREPROCESSING['discarded_time'] is not None:
-        discarded_time = CONFIG_PREPROCESSING['discarded_time']
-        X = trim_signals(X,
-                        target_duration=int(CONFIG_PREPROCESSING['total_stim_time']) - discarded_time,
-                        sampling_rate=250)
+    if CONFIG_PREPROCESSING['discard_init_time'] is not None:
+        X = trim_signals(X, y, CONFIG_PREPROCESSING)
 
     if data_type == "ear"and CONFIG_PREPROCESSING['spectogram']:
         _, _, X, y = create_spectogram_dataset(presegmented_ear=(X,y),

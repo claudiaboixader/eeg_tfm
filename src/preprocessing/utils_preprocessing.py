@@ -2,9 +2,10 @@ import os
 
 import numpy as np
 import pandas as pd
+from scipy import signal
 from src.experiment.config_exp import CONFIG
 from config import CONFIG_PATHS
-from scipy.signal import butter, sosfiltfilt, lfilter, stft
+from scipy.signal import butter, sosfiltfilt, iirnotch, filtfilt
 from skimage.transform import resize
 from collections import Counter
 import matplotlib.pyplot as plt
@@ -36,20 +37,96 @@ def filter_labels(X, y, labels_to_keep):
     return X_filtered, y_filtered
     
 
-def trim_signals(X, target_duration=4, sampling_rate=250):
-    target_samples = int(target_duration * sampling_rate)
+def filter_rest_by_duration(X, y, config_prep):
+    """
+    Filters out 'rest' trials based on their duration (short vs long).
+    Assumes X is a 3D array (trials, channels, timestamps) or a list of trials.
+    """
+    rest_id = CONFIG['markers']['rest']
+    sfreq = 250
 
-    X_trimmed = []
-    for signal in X:
-        samples_to_discard = int(signal.shape[0] - target_samples)
-        if signal.shape[0] > target_samples:
-            trimmed_signal = signal[samples_to_discard:]
-            X_trimmed.append(trimmed_signal)
+    trial_lengths_sec = np.array([trial.shape[0] / sfreq for trial in X])
+    # 2. Identify which trials are 'rest'
+    is_rest = (y == rest_id)
+    total_rest_trials = np.sum(is_rest)
+    
+    # 3. Create boolean masks for short (~2s) and long (~25s) rest trials
+    # Using np.isclose handles potential floating-point precision issues
+    is_short_rest = is_rest & np.isclose(trial_lengths_sec, 2.0, atol=0.5)
+    is_long_rest = is_rest & np.isclose(trial_lengths_sec, 25.0, atol=1.0)
+    
+    num_short = np.sum(is_short_rest)
+    num_long = np.sum(is_long_rest)
+    
+    # --- PRINT SUMMARY ---
+    print("="*40)
+    print(f"REST LABELS FILTERING SUMMARY:")
+    print(f"Total 'rest' trials found: {total_rest_trials}")
+    print(f"  -> Short (~2s) rest trials: {num_short}")
+    print(f"  -> Long (~25s) rest trials: {num_long}")
+    print("-"*40)
+
+    # 4. Build a mask of what to REMOVE
+    to_remove = np.zeros(len(y), dtype=bool)
+    
+    if not config_prep['rest_short']:
+        to_remove = to_remove | is_short_rest  # Mark short rests for removal
+        
+    if not config_prep['rest_long']:
+        to_remove = to_remove | is_long_rest   # Mark long rests for removal
+        
+    # 5. Invert the removal mask to get the KEEP mask
+    keep_mask = ~to_remove
+    
+    X_filtered = X[keep_mask]   
+    y_filtered = y[keep_mask]
+
+    return X_filtered, y_filtered
+
+def trim_signals(X, y, config_prep):
+    sfreq = 250
+    id_to_label_name = {v: k for k, v in CONFIG['markers'].items()}
+    
+    X_trimmed_list = []
+
+    printed_labels = set()
+    for i, (trial, label_id) in enumerate(zip(X, y)):
+        label_name = id_to_label_name[label_id]
+        
+        # Pull configurations for this specific trial type
+        discard_sec = config_prep['discarded_time'].get(label_name, 0)
+        target_sec = config_prep['total_stim_time'].get(label_name, 0)
+        
+        # Calculate target duration after discarding the initial chunk
+        #target_sec = total_sec - discard_sec
+        
+        # Convert seconds to sample indices
+        start_sample = int(discard_sec * sfreq)
+        total_samples_needed = int(target_sec * sfreq)
+        
+        samples_to_discard = int(trial.shape[0] - total_samples_needed)
+        if trial.shape[0] > total_samples_needed:
+            trimmed_trial = trial[samples_to_discard:]
+            X_trimmed_list.append(trimmed_trial)
         else:
             print("Warning: Signal is too short to trim and target duration. Keeping original signal.")
-            X_trimmed.append(signal)
+            X_trimmed_list.append(trial)
 
-    return np.array(X_trimmed)
+        # Print a detailed rule breakdown for the first time we see each label
+        if label_name not in printed_labels:
+            print(f"Rule for '{label_name}': Discard {discard_sec}s ({start_sample} samples) | Keep next {target_sec}s ({total_samples_needed} samples)")
+            print(f"  -> Example Trial {i} original shape: {trial.shape}")
+            print(f"  -> Example Trial {i} trimmed shape:  {trimmed_trial.shape}")
+            print(f"  -> Samples to discard: {samples_to_discard}")
+            print("-" * 40)
+            printed_labels.add(label_name)
+            
+    X_trimmed_arr = np.empty(len(X), dtype=object)   
+    for idx, trimmed_trial in enumerate(X_trimmed_list):
+        X_trimmed_arr[idx] = trimmed_trial
+        
+    # Convert back to a numpy object array to match your original structure
+    return X_trimmed_arr
 
 def print_label_distribution(y, name="Dataset"):
     counts = Counter(y)
@@ -71,15 +148,29 @@ def plot_label_distribution(y, title="Label distribution"):
     plt.xticks(labels)
     plt.show()
 
-def butter_bandpass_filter(data, fs=250, lowcut=1, highcut=50, order=6):
+def butter_bandpass_filter(data, fs=250, lowcut=1, highcut=50, order=4, notch_freq=50.0, Q=30.0):
+    """
+    Aplica un filtre Butterworth de banda (zero-phase) i un filtre Notch 
+    per eliminar la freqüència de la xarxa elèctrica.
+    
+    Ajusta 'axis=0' si les teves dades tenen la forma (samples, channels).
+    """
     nyquist = fs / 2
 
+    # 1. Configurar i aplicar el filtre Bandpass (SOS per estabilitat numèrica)
     low = lowcut / nyquist
     high = highcut / nyquist
-
     sos = butter(order, [low, high], btype='band', output='sos')
+    filtered_data = sosfiltfilt(sos, data, axis=0)
 
-    return sosfiltfilt(sos, data, axis=0)
+    # 2. Configurar i aplicar el filtre Notch (Xarxa elèctrica)
+    # Nota: Si highcut és 50Hz, el notch a 50Hz netejarà la caiguda brusca a la vora
+    if notch_freq < nyquist:
+        b_notch, a_notch = iirnotch(notch_freq, Q, fs)
+        filtered_data = filtfilt(b_notch, a_notch, filtered_data, axis=0)
+
+    return filtered_data
+
 
 def extract_channels(data, channel_names, selected_channels):
     cleaned = [ch.lower().replace('eeg:', '').replace('eeg-', '').strip() for ch in channel_names]

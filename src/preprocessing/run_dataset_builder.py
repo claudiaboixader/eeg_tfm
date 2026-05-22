@@ -1,10 +1,14 @@
 import os
+from matplotlib import pyplot as plt
 import numpy as np
+from sklearn.decomposition import FastICA
 from config import CONFIG_PATHS
 from src.experiment.config_exp import CONFIG
 from src.preprocessing.utils_preprocessing import align_ear_scalp, butter_bandpass_filter, create_dataset, load_labels, create_spectogram_dataset
 from src.visualization.load_plot_data import edf_to_numpy, load_s3_markers, xdf_to_numpy
-    
+from mne.time_frequency import psd_array_multitaper
+
+
 def dataset_builder_menu():
     print("Creating dataset...")
     existing_participant = False
@@ -81,14 +85,14 @@ def dataset_builder_menu():
         if filter_data == 'y' and i == 0:
             # Apply filtering to ear_cropped here
             print("Filtering applied to cropped ear data.")
-            ear_cropped = butter_bandpass_filter(ear_cropped, fs, lowcut, highcut, order)
+            ear_cropped = butter_bandpass_filter(ear_cropped, fs, lowcut, highcut, order, notch_freq=50, Q=30)
             filtered_data = True
 
         elif filter_data == 'y':
             print("Filtering applied to cropped scalp data.")
-            scalp_cropped = butter_bandpass_filter(scalp_cropped, fs, lowcut, highcut, order)
+            scalp_cropped = butter_bandpass_filter(scalp_cropped, fs, lowcut, highcut, order, notch_freq=50, Q=30)
             filtered_data = True
-
+            
         create_dataset(ear_cropped if i == 0 else None, 
                         scalp_cropped, 
                         scalp_time, 
