@@ -20,6 +20,7 @@ def preprocessing_menu():
     print(data)
     X = data['X']
     y = data['y']
+    sfreq = data['fs']
     channel_names = data['channel_names']
     data_type = data['type']
 
@@ -29,10 +30,9 @@ def preprocessing_menu():
         X, y, = filter_labels(X, y, labels_to_keep)
 
     if 'rest' in CONFIG_PREPROCESSING['labels_to_keep'] and (not CONFIG_PREPROCESSING['rest_short'] or not CONFIG_PREPROCESSING['rest_long']):
-        X, y = filter_rest_by_duration(X, y, CONFIG_PREPROCESSING)
+        X, y = filter_rest_by_duration(X, y, CONFIG_PREPROCESSING, sfreq)
     
     if CONFIG_PREPROCESSING['remove_short_trials']:
-        sfreq = 250
         # Create a reverse lookup: {1: 'left', 2: 'right', 3: 'rest'}
         id_to_label_name = {v: k for k, v in CONFIG['markers'].items()}
         keep_mask = np.ones(len(y), dtype=bool)
@@ -55,16 +55,16 @@ def preprocessing_menu():
     # TRIM SIGNALS discard first second of each and standarize duration
     # standarization is done by discrding init miliseconds
     if CONFIG_PREPROCESSING['discard_init_time'] is not None:
-        X = trim_signals(X, y, CONFIG_PREPROCESSING)
+        X = trim_signals(X, y, CONFIG_PREPROCESSING, sfreq)
 
     if data_type == "ear"and CONFIG_PREPROCESSING['spectogram']:
         _, _, X, y = create_spectogram_dataset(presegmented_ear=(X,y),
-                                  fs=250,
+                                  fs=sfreq,
                                   participant_id=None)
 
     if data_type == "scalp" and CONFIG_PREPROCESSING['spectogram']:
         X, y, _, _ = create_spectogram_dataset(presegmented_scalp=(X,y),
-                                  fs=250,
+                                  fs=sfreq,
                                   participant_id=None)
 
     # preprocessed dataset
@@ -77,7 +77,7 @@ def preprocessing_menu():
                 X,
                 y,
                 channel_names=channel_names[:4] if data_type=="ear" else channel_names[:8],
-                fs=250,
+                fs=sfreq,
                 type=data_type
             )
             np.savez(

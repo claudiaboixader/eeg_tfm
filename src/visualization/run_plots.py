@@ -56,7 +56,8 @@ def visualization_menu():
             scalp_menu(eeg_1, eeg_2, eeg_3, eeg_1_ts, eeg_2_ts, eeg_3_ts, markers, channel_names_scalp, participant_id)
         elif mode == "2":
             print("Mode 2: Raw data: Plot Ear Data")
-            ear_menu(eeg, acc, channel_names_ear[:4], participant_id)
+            fs_ear = 250
+            ear_menu(eeg, acc, channel_names_ear[:4], participant_id, fs_ear)
         else:
             print("Invalid input. Please enter a number between 1 and 4.")
 
@@ -155,7 +156,7 @@ def raw_filtered_fft_menu(eeg, timestamps, markers, file_name, fft_=False, chann
         else:
             print("Invalid input. Please enter a number between 1 and 4.")
 
-def ear_menu(eeg, acc, channel_names, participant_name):
+def ear_menu(eeg, acc, channel_names, participant_name, fs_ear):
     print("\n--------------------------------------------------")
     print("\tYou have selected to plot ear data")
     print("--------------------------------------------------\n")
@@ -183,10 +184,9 @@ def ear_menu(eeg, acc, channel_names, participant_name):
                     print("Invalid input. Please enter valid channel names.")
                     continue
                 print(f"Plotting ear EEG for channels {channels}")
-                fs=250
                 output_ear = CONFIG_PATHS['visualization_output']['ear_path'] + participant_name + '_ch_' + '_'.join(map(str, channels)) + '.png'
                 plot_eeg_ear(eeg=eeg, 
-                            fs=fs, 
+                            fs=fs_ear, 
                             channels_to_plot = channels,
                             all_channels = channel_names,
                             save_path=output_ear, 
@@ -194,20 +194,18 @@ def ear_menu(eeg, acc, channel_names, participant_name):
                 break       
         elif mode == "2":
             print("Mode 2: Plot All Channels")
-            fs=250
             output_ear = CONFIG_PATHS['visualization_output']['ear_path'] + participant_name + '_all_channels.png'
             plot_eeg_ear(eeg=eeg, 
-                         fs=fs, 
+                         fs=fs_ear, 
                          channels_to_plot = channel_names,
                          all_channels = channel_names,
                          save_path=output_ear,
                          mode="stacked")
         elif mode == "3":
             print("Mode 3: Plot All Channels Overlayed")
-            fs=250
             output_ear = CONFIG_PATHS['visualization_output']['ear_path'] + participant_name + '_overlay.png'
             plot_eeg_ear(eeg=eeg, 
-                         fs=fs, 
+                         fs=fs_ear, 
                          channels_to_plot = channel_names,
                          all_channels = channel_names,
                          save_path=output_ear, 

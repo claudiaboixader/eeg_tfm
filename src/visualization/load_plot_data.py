@@ -53,8 +53,8 @@ def xdf_to_numpy(xdf_file):
     streams, header = pyxdf.load_xdf(xdf_file)
 
     # Extract channel names from EEG stream
-    channel_names = np.array(['Cz', 'C4', 'C3', 'Fz', 'F4', 'F3', 'T6', 'T5']) 
-
+    channel_names = np.array(['Cz', 'C4', 'C3', 'Fz', 'F4', 'F3', 'T6', 'T5'])
+         
     # Initialize variables
     eeg_1, eeg_1_ts = None, None
     eeg_2, eeg_2_ts = None, None
@@ -381,14 +381,15 @@ def plot_segment_data(data, segment_number, dataset_name, type_dataset="scalp"):
     if len(label_indices) == 0:
         print(f"No segments found with label {segment_number}")
         return
-    segment_idx = label_indices[0]
+    print("Printing segment number 7:")
+    segment_idx = label_indices[6]
     if segment_idx < 0 or segment_idx >= X.shape[0]:
         print(f"Invalid segment number: {segment_number}. Must be between 0 and {X.shape[0]-1}")
         return
     print(f"Plotting segment {segment_number} from dataset {dataset_name}...")
     
     # Time axis (assuming 250 Hz sampling rate)
-    fs = 250
+    fs = data["fs"]
     timestamps = np.arange(X[segment_idx].shape[0]) / fs
 
     if type_dataset == "scalp":

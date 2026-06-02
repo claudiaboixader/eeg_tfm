@@ -77,7 +77,8 @@ def dataset_builder_menu():
             ear_init_ts)
         # filter ear data only once (if i == 0)
         # filter scalp data always (if filter_data = 'y')
-        fs = 250
+        fs_scalp = 250
+        fs_ear = 250
         lowcut = 1
         highcut = 50
         order = 4
@@ -85,12 +86,12 @@ def dataset_builder_menu():
         if filter_data == 'y' and i == 0:
             # Apply filtering to ear_cropped here
             print("Filtering applied to cropped ear data.")
-            ear_cropped = butter_bandpass_filter(ear_cropped, fs, lowcut, highcut, order, notch_freq=50, Q=30)
+            ear_cropped = butter_bandpass_filter(ear_cropped, fs_ear, lowcut, highcut, order, notch_freq=50, Q=30)
             filtered_data = True
 
-        elif filter_data == 'y':
+        if filter_data == 'y':
             print("Filtering applied to cropped scalp data.")
-            scalp_cropped = butter_bandpass_filter(scalp_cropped, fs, lowcut, highcut, order, notch_freq=50, Q=30)
+            scalp_cropped = butter_bandpass_filter(scalp_cropped, fs_scalp, lowcut, highcut, order, notch_freq=50, Q=30)
             filtered_data = True
             
         create_dataset(ear_cropped if i == 0 else None, 
@@ -101,4 +102,6 @@ def dataset_builder_menu():
                         participant_id,
                         channel_names_scalp, 
                         channel_names_ear,
-                        filtered=filtered_data)
+                        filtered=filtered_data,
+                        fs_ear=fs_ear,
+                        fs_scalp=fs_scalp)

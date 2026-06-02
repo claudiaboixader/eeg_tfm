@@ -457,6 +457,7 @@ def create_spectogram_dataset(
             fs=scalp_dataset.fs,
             type=scalp_dataset.type
         )
+        print(f"Scalp spectrogram dataset saved at: {filename}")
 
     # save ear
     if len(X_ear) > 0:
@@ -482,6 +483,7 @@ def create_spectogram_dataset(
             fs=ear_dataset.fs,
             type=ear_dataset.type
         )
+        print(f"Ear spectrogram dataset saved at: {filename}")
 
 def create_spectogram_dataset_1(ear_eeg, scalp, scalp_ts, markers, type_series, participant_id, channel_names_scalp, channel_names_ear, filtered=False):
     print("Creating dataset...")
@@ -733,6 +735,7 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_i
             fs=scalp_dataset.fs,
             type=scalp_dataset.type
         )
+        print(f"Scalp spectrogram dataset saved at: {save_file_name}")
 
     if ear_eeg is not None:
         ear_dataset = EEGDataset(
@@ -754,7 +757,7 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_i
             fs=ear_dataset.fs,
             type=ear_dataset.type
         )
-
+        print(f"Ear spectrogram dataset saved at: {save_file_name}")
 
 def convert_markers(csv_path, start_value=0.0):
     df = pd.read_csv(csv_path)
