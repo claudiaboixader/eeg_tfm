@@ -5,7 +5,7 @@ import pandas as pd
 from scipy import signal
 from src.experiment.config_exp import CONFIG
 from config import CONFIG_PATHS
-from scipy.signal import butter, sosfiltfilt, iirnotch, filtfilt
+from scipy.signal import butter, sosfiltfilt, iirnotch, filtfilt, stft
 from skimage.transform import resize
 from collections import Counter
 import matplotlib.pyplot as plt
@@ -37,13 +37,12 @@ def filter_labels(X, y, labels_to_keep):
     return X_filtered, y_filtered
     
 
-def filter_rest_by_duration(X, y, config_prep):
+def filter_rest_by_duration(X, y, config_prep, sfreq):
     """
     Filters out 'rest' trials based on their duration (short vs long).
     Assumes X is a 3D array (trials, channels, timestamps) or a list of trials.
     """
     rest_id = CONFIG['markers']['rest']
-    sfreq = 250
 
     trial_lengths_sec = np.array([trial.shape[0] / sfreq for trial in X])
     # 2. Identify which trials are 'rest'
@@ -83,8 +82,7 @@ def filter_rest_by_duration(X, y, config_prep):
 
     return X_filtered, y_filtered
 
-def trim_signals(X, y, config_prep):
-    sfreq = 250
+def trim_signals(X, y, config_prep, sfreq):
     id_to_label_name = {v: k for k, v in CONFIG['markers'].items()}
     
     X_trimmed_list = []
@@ -158,6 +156,7 @@ def butter_bandpass_filter(data, fs=250, lowcut=1, highcut=50, order=4, notch_fr
     nyquist = fs / 2
 
     # 1. Configurar i aplicar el filtre Bandpass (SOS per estabilitat numèrica)
+    print(f"Applying butterworth filter with lowcut={lowcut}Hz, highcut={highcut}Hz, order={order}")
     low = lowcut / nyquist
     high = highcut / nyquist
     sos = butter(order, [low, high], btype='band', output='sos')
@@ -166,6 +165,7 @@ def butter_bandpass_filter(data, fs=250, lowcut=1, highcut=50, order=4, notch_fr
     # 2. Configurar i aplicar el filtre Notch (Xarxa elèctrica)
     # Nota: Si highcut és 50Hz, el notch a 50Hz netejarà la caiguda brusca a la vora
     if notch_freq < nyquist:
+        print(f"Applying notch filter at {notch_freq}Hz with Q={Q}")
         b_notch, a_notch = iirnotch(notch_freq, Q, fs)
         filtered_data = filtfilt(b_notch, a_notch, filtered_data, axis=0)
 
@@ -487,6 +487,7 @@ def create_spectogram_dataset_1(ear_eeg, scalp, scalp_ts, markers, type_series, 
     print("Creating dataset...")
     X_scalp, y_scalp = [], []
     X_ear, y_ear = [], []
+    fs = 250
 
     # Loop over markers
     for i in range(len(markers) - 1):
@@ -504,7 +505,6 @@ def create_spectogram_dataset_1(ear_eeg, scalp, scalp_ts, markers, type_series, 
         trial_window_sec = 4
         sliding_window_sec = 2
         sliding_step_sec = 0.1
-        fs = 250
         trial_window_samples = int(trial_window_sec * fs)
         sliding_window_samples = int(sliding_window_sec * fs)
         sliding_step_samples = int(sliding_step_sec * fs)
@@ -556,7 +556,7 @@ def create_spectogram_dataset_1(ear_eeg, scalp, scalp_ts, markers, type_series, 
             print(f"Processing segment {i+1} with label {label} from {t0:.2f}s to {t1:.2f}s")
             ear_seg, _ = crop_window_ear(
                 eeg=ear_eeg,
-                fs=250,
+                fs=fs,
                 start_time=t0,
                 window_size=t1-t0
             )
@@ -614,7 +614,7 @@ def create_spectogram_dataset_1(ear_eeg, scalp, scalp_ts, markers, type_series, 
             X_scalp,
             y_scalp,
             channel_names=channel_names_scalp[:8],
-            fs=250,
+            fs=fs,
             type="scalp"
         )
         if filtered:
@@ -634,7 +634,7 @@ def create_spectogram_dataset_1(ear_eeg, scalp, scalp_ts, markers, type_series, 
             X_ear,
             y_ear,
             channel_names=channel_names_ear[:4],
-            fs=250,
+            fs=fs,
             type="ear"
         )
         if filtered:
@@ -649,7 +649,7 @@ def create_spectogram_dataset_1(ear_eeg, scalp, scalp_ts, markers, type_series, 
             fs=ear_dataset.fs
         )
 
-def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_id, channel_names_scalp, channel_names_ear, filtered=False):
+def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_id, channel_names_scalp, channel_names_ear, filtered=False, fs_ear=250, fs_scalp=250):
     print("Creating dataset...")
     X_scalp, y_scalp = [], []
     X_ear, y_ear = [], []
@@ -688,7 +688,7 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_i
         if ear_eeg is not None:
             ear_seg, _ = crop_window_ear(
                 eeg=ear_eeg,
-                fs=250,
+                fs=fs_ear,
                 start_time=t0,
                 window_size=t1-t0
             )
@@ -718,7 +718,7 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_i
             X_scalp,
             y_scalp,
             channel_names=channel_names_scalp[:8],
-            fs=250,
+            fs=fs_scalp,
             type="scalp"
         )
         if filtered:
@@ -739,7 +739,7 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_i
             X_ear,
             y_ear,
             channel_names=channel_names_ear[:4],
-            fs=250,
+            fs=fs_ear,
             type="ear"
         )
         if filtered:
