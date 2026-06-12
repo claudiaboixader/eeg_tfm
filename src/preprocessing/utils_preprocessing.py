@@ -5,7 +5,7 @@ import pandas as pd
 from scipy import signal
 from src.experiment.config_exp import CONFIG
 from config import CONFIG_PATHS
-from scipy.signal import butter, sosfiltfilt, iirnotch, filtfilt, stft
+from scipy.signal import butter, sosfiltfilt, iirnotch, lfilter, filtfilt, stft
 from skimage.transform import resize
 from collections import Counter
 import matplotlib.pyplot as plt
@@ -153,22 +153,27 @@ def butter_bandpass_filter(data, fs=250, lowcut=1, highcut=50, order=4, notch_fr
     
     Ajusta 'axis=0' si les teves dades tenen la forma (samples, channels).
     """
+    # max freq component
     nyquist = fs / 2
 
     # 1. Configurar i aplicar el filtre Bandpass (SOS per estabilitat numèrica)
     print(f"Applying butterworth filter with lowcut={lowcut}Hz, highcut={highcut}Hz, order={order}")
     low = lowcut / nyquist
     high = highcut / nyquist
-    sos = butter(order, [low, high], btype='band', output='sos')
-    filtered_data = sosfiltfilt(sos, data, axis=0)
 
     # 2. Configurar i aplicar el filtre Notch (Xarxa elèctrica)
     # Nota: Si highcut és 50Hz, el notch a 50Hz netejarà la caiguda brusca a la vora
     if notch_freq < nyquist:
         print(f"Applying notch filter at {notch_freq}Hz with Q={Q}")
         b_notch, a_notch = iirnotch(notch_freq, Q, fs)
+        filtered_data = filtfilt(b_notch, a_notch, data, axis=0)
+        print(f"Applying notch filter at {notch_freq*2}Hz with Q={Q/2}")
+        b_notch, a_notch = iirnotch(notch_freq*2, Q*2, fs)
         filtered_data = filtfilt(b_notch, a_notch, filtered_data, axis=0)
-
+    
+    sos = butter(order, [low, high], btype='band', output='sos')
+    filtered_data = sosfiltfilt(sos, filtered_data, axis=0)
+    
     return filtered_data
 
 
@@ -281,6 +286,68 @@ def align_ear_scalp(ear_eeg, eeg_1, eeg_1_ts, markers, ear_init_ts):
         #plot_eeg_ear(ear_cropped, 250, markers= markers_shifted, channel_index=0, save_path=f"output/plots/test_ear_init_crop.png")
     
     return scalp_cropped, scalp_time, ear_cropped, ear_time, markers_shifted
+
+def check_amplitude(X, y, threshold_uv, channels_to_check):
+    """ Discard samples that exceed +-100uV"""
+    to_remove = []
+    
+    print("=" * 40)
+    print("DETAILED REJECTION LOG:")
+    print("-" * 40)
+    
+    # Loop through each individual trial (epoch)
+    for trial_idx, trial in enumerate(X):
+        # Slice the trial matrix to ONLY look at the channels we care about
+        # trial[:, channels_to_check] keeps all samples but only the listed channels
+        monitored_data = trial[:, channels_to_check]
+        
+        if np.any(np.abs(monitored_data) > threshold_uv):
+            to_remove.append(True)
+            
+            # Find where it happened INSIDE the monitored subset
+            sub_sample_indices, sub_ch_indices = np.where(np.abs(monitored_data) > threshold_uv)
+            
+            # Map the subset channel index back to the true original channel index
+            first_sample = sub_sample_indices[0]
+            true_channel_idx = channels_to_check[sub_ch_indices[0]]
+            actual_val = trial[first_sample, true_channel_idx]
+            
+            print(f"❌ Trial {trial_idx} (Label {y[trial_idx]}) rejected! "
+                  f"Channel {true_channel_idx}, Sample {first_sample} reached {actual_val:.2f} uV")
+        else:
+            to_remove.append(False)
+            
+    to_remove = np.array(to_remove)
+    keep_mask = ~to_remove
+    total_trials = len(y)
+    num_removed = np.sum(to_remove)
+    num_kept = total_trials - num_removed
+
+    print("\n" + "=" * 40)
+    print(f"AMPLITUDE THRESHOLD FILTERING SUMMARY:")
+    print(f"Threshold set to: ±{threshold_uv} uV")
+    print(f"Channels monitored: {channels_to_check}")
+    print(f"Total trials processed: {total_trials}")
+    print(f"  -> Trials rejected (artifact): {num_removed} ({num_removed/total_trials:.1%})")
+    print(f"  -> Trials kept: {num_kept}")
+    print("-" * 40)
+
+    unique_labels = np.unique(y)
+    for label in unique_labels:
+        label_mask = (y == label)
+        total_for_label = np.sum(label_mask)
+        kept_for_label = np.sum(label_mask & keep_mask)
+        removed_for_label = total_for_label - kept_for_label
+        
+        print(f"  -> Label {label}: {kept_for_label}/{total_for_label} kept "
+              f"({removed_for_label} removed)")
+              
+    print("=" * 40)
+
+    X_filtered = X[keep_mask]
+    y_filtered = y[keep_mask]
+    
+    return X_filtered, y_filtered
 
 def build_spectrogram(segment, fs, selected_channels):
     channel_imgs = []
@@ -485,171 +552,95 @@ def create_spectogram_dataset(
         )
         print(f"Ear spectrogram dataset saved at: {filename}")
 
-def create_spectogram_dataset_1(ear_eeg, scalp, scalp_ts, markers, type_series, participant_id, channel_names_scalp, channel_names_ear, filtered=False):
-    print("Creating dataset...")
-    X_scalp, y_scalp = [], []
-    X_ear, y_ear = [], []
-    fs = 250
+def clean_gaps_before_dataset_dual(scalp_signal, scalp_ts, ear_signal, markers, max_gap=10.0):
+    """
+    Removes time intervals between consecutive markers that are longer than max_gap
+    simultaneously for aligned Scalp and Ear EEG signals.
+    
+    """
+    print(f"Initial timeline length: {scalp_ts[-1] - scalp_ts[0]:.2f}s with {len(markers)} markers.")
+    
+    # Sort markers by time just to be safe
+    sorted_markers = sorted(markers, key=lambda m: float(m["time"]))
+    
+    # Trackers for our data chunks
+    scalp_chunks = []
+    ear_chunks = [] if ear_signal is not None else None
+    updated_markers = []
+    
+    total_time_dropped = 0.0
+    
+    # Step 1: Process the baseline gap before the first marker
+    first_marker_time = float(sorted_markers[0]["time"])
+    if first_marker_time > max_gap:
+        drop_duration = first_marker_time - 0.0
+        total_time_dropped += drop_duration
+        print(f"Dropping a baseline gap of {drop_duration:.2f}s before the first marker.")
+        start_idx = np.searchsorted(scalp_ts, first_marker_time)
+    else:
+        start_idx = 0
 
-    # Loop over markers
-    for i in range(len(markers) - 1):
-        m0 = markers[i]
-        m1 = markers[i + 1]
-
+    # Step 2: Iterate through pairs of markers to parse gaps
+    for i in range(len(sorted_markers)):
+        m0 = sorted_markers[i]
         t0 = float(m0["time"])
-        t1 = float(m1["time"])
-        label = int(m0["label"])
-        # skip invalid segments
-        if t1 <= t0:
-            print(f"Skipping segment {i+1} due to non-positive duration.")  
-            continue
+                
+        # Adjust the time for the current marker
+        adjusted_time = t0 - total_time_dropped
         
-        trial_window_sec = 4
-        sliding_window_sec = 2
-        sliding_step_sec = 0.1
-        trial_window_samples = int(trial_window_sec * fs)
-        sliding_window_samples = int(sliding_window_sec * fs)
-        sliding_step_samples = int(sliding_step_sec * fs)
-        stft_window = 62
-        stft_overlap = 50
-        # SCALP SEGMENT
-        if scalp is not None:
-            print(f"Processing segment {i+1} with label {label}")
-            scalp_seg, _, markers_sh = crop_window_scalp(
-                eeg=scalp,
-                ts=scalp_ts,
-                markers=markers,
-                start_time=t0,
-                window_size=t1-t0
-            )
-            if not scalp_seg.any():
-                print(f"Skipping segment {i+1}, no enough data in segment")  
-                continue
-            if label != CONFIG['markers']['start_finish']: # skip start condition
-                segments = sliding_window_segments(scalp_seg, sliding_window_samples, sliding_step_samples)
-                selected_channels=[0, 1, 2, 3, 4, 5, 6, 7]
-                for segment in segments:
-                    channel_imgs = []
-
-                    for ch in range(len(selected_channels)):
-                        sig = segment[:, ch]
-                        f, t, Sxx = stft_spectrogram(sig, fs=fs, window_size=stft_window, overlap=stft_overlap)
-
-                        mu_spec = extract_band_spectrogram(Sxx, f, 8, 14)
-                        mu_resized = resize_spectrogram(mu_spec, (20, 32))
-
-                        beta_spec = extract_band_spectrogram(Sxx, f, 16, 30)
-                        beta_resized = resize_spectrogram(beta_spec, (20, 32))
-
-                        combined_spec = np.vstack([mu_resized, beta_resized])  # (40, 32)
-                        channel_imgs.append(combined_spec)
-
-                    img = np.vstack(channel_imgs)             # (120, 32)
-                    img = np.repeat(img[:, :, np.newaxis], 3, axis=-1)  # (120, 32, 3)
-
-                    img = (img - np.mean(img)) / (np.std(img) + 1e-6)  # Normalize
-
-                    X_scalp.append(img)
-                    y_scalp.append(label)
-                #plot_eeg_scalp(scalp_seg, scalp_ts, markers=markers_sh, channel_index=0, save_path=f"output/plots/scalp/{participant_id}_{type_series}_segment_{i+1}.png")
-
-        # EAR SEGMENT
-        if ear_eeg is not None:
-            print(f"Processing segment {i+1} with label {label} from {t0:.2f}s to {t1:.2f}s")
-            ear_seg, _ = crop_window_ear(
-                eeg=ear_eeg,
-                fs=fs,
-                start_time=t0,
-                window_size=t1-t0
-            )
-            if label != CONFIG['markers']['start_finish']: # skip start condition
-                segments = sliding_window_segments(ear_seg, sliding_window_samples, sliding_step_samples)
-                selected_channels=[0, 1, 2, 3]
-                for segment in segments:
-                    channel_imgs = []
-
-                    for ch in range(len(selected_channels)):
-                        sig = segment[:, ch]
-                        f, t, Sxx = stft_spectrogram(sig, fs=fs, window_size=stft_window, overlap=stft_overlap)
-
-                        mu_spec = extract_band_spectrogram(Sxx, f, 8, 14)
-                        mu_resized = resize_spectrogram(mu_spec, (20, 32))
-
-                        beta_spec = extract_band_spectrogram(Sxx, f, 16, 30)
-                        beta_resized = resize_spectrogram(beta_spec, (20, 32))
-
-                        combined_spec = np.vstack([mu_resized, beta_resized])  # (40, 32)
-                        channel_imgs.append(combined_spec)
-
-                    img = np.vstack(channel_imgs)             # (120, 32)
-                    img = np.repeat(img[:, :, np.newaxis], 3, axis=-1)  # (120, 32, 3)
-
-                    img = (img - np.mean(img)) / (np.std(img) + 1e-6)  # Normalize
-
-                    X_ear.append(img)
-                    y_ear.append(label)
-                #plot_eeg_ear(ear_seg, 250, markers=markers_sh, channel_index=0, save_path=f"output/plots/ear/{participant_id}_segment_{i+1}.png")
-
-
-    print("Final dataset:")
-    print("X_scalp samples:", len(X_scalp))
-    print("y shape:", len(y_scalp))
-    print("X_ear samples:", len(X_ear))
-    print("y_ear shape:", len(y_ear))
+        new_marker = m0.copy()
+        new_marker["time"] = adjusted_time
+        updated_markers.append(new_marker)
         
-    print_label_distribution(y_scalp, "Scalp dataset")
-    print_label_distribution(y_ear, "Ear dataset")
+        # Check the gap ahead
+        if i < len(sorted_markers) - 1:
+            m1 = sorted_markers[i + 1]
+            t1 = float(m1["time"])
+            gap_duration = t1 - t0
+            
+            if gap_duration > max_gap:
+                # 1. Cut the data cleanly right at the current marker (t0)
+                end_idx = np.searchsorted(scalp_ts, t0)
+                
+                # 2. Append the data up to t0, then stop
+                scalp_chunks.append(scalp_signal[start_idx:end_idx])
+                if ear_signal is not None:
+                    ear_chunks.append(ear_signal[start_idx:end_idx])
+                
+                # 3. The entire gap duration is added to our time-dropped counter
+                total_time_dropped += gap_duration
+                
+                # 4. Teleport the next start pointer directly to the next marker (t1)
+                start_idx = np.searchsorted(scalp_ts, t1)
+                print(f"Dropping a gap of {gap_duration:.2f}s between marker {i} and {i+1}.")
+            else:
+                # --- CASE B: GOOD SEGMENT (<= 10s) ---
+                # 1. Grab data up to the next marker (t1) because we want to keep this entire block!
+                end_idx = np.searchsorted(scalp_ts, t1)
+                scalp_chunks.append(scalp_signal[start_idx:end_idx])
+                if ear_signal is not None:
+                    ear_chunks.append(ear_signal[start_idx:end_idx])
+                
+                # 2. Move our start pointer to t1 so the next iteration continues cleanly
+                start_idx = end_idx
+    
+    scalp_chunks.append(scalp_signal[start_idx:])
+    if ear_signal is not None:
+        ear_chunks.append(ear_signal[start_idx:])
 
-    #plot_label_distribution(y_scalp, "Scalp label distribution")
-    #plot_label_distribution(y_ear, "Ear label distribution")
-
-    # Save to disk. use dtype=oject because samples have different sizes
-    ear_dataset = None
-    scalp_dataset = None
-
-    folder_subject = participant_id.split("_")[0]
-    save_dir = CONFIG_PATHS['preprocessing'] + folder_subject
-    os.makedirs(save_dir, exist_ok=True)
-
-    if scalp is not None:
-        scalp_dataset = EEGDataset(
-            X_scalp,
-            y_scalp,
-            channel_names=channel_names_scalp[:8],
-            fs=fs,
-            type="scalp"
-        )
-        if filtered:
-            save_file_name = f"{save_dir}/filt_spectogram_{participant_id}_{type_series}.npz"
-        else:
-            save_file_name = f"{save_dir}/spectogram_{participant_id}_{type_series}.npz"
-        np.savez(
-            save_file_name,
-            X=np.array(scalp_dataset.X, dtype=object),
-            y=np.array(scalp_dataset.y),
-            channel_names=np.array(scalp_dataset.channel_names, dtype=object),
-            fs=scalp_dataset.fs
-        )
-
-    if ear_eeg is not None:
-        ear_dataset = EEGDataset(
-            X_ear,
-            y_ear,
-            channel_names=channel_names_ear[:4],
-            fs=fs,
-            type="ear"
-        )
-        if filtered:
-            save_file_name = f"{save_dir}/filt_spectogram_{participant_id}_ear.npz"
-        else:
-            save_file_name = f"{save_dir}/spectogram_{participant_id}_ear.npz"
-        np.savez(
-            save_file_name,
-            X=np.array(ear_dataset.X, dtype=object),
-            y=np.array(ear_dataset.y),
-            channel_names=np.array(ear_dataset.channel_names, dtype=object),
-            fs=ear_dataset.fs
-        )
+    # Step 3: Reconstruct continuous matrices
+    clean_scalp = np.concatenate(scalp_chunks, axis=0)
+    clean_ear = np.concatenate(ear_chunks, axis=0) if ear_signal is not None else None
+    
+    # Rebuild a smooth continuous timestamp vector based on new length
+    total_samples = len(clean_scalp)
+    fs = 1.0 / np.median(np.diff(scalp_ts))
+    clean_scalp_ts = np.array([i / fs for i in range(total_samples)])
+    
+    print(f"Compressed timeline length: {clean_scalp_ts[-1] - clean_scalp_ts[0]:.2f}s.")
+    print(f"Total dead noise time completely skipped: {total_time_dropped:.2f}s.")
+    
+    return clean_scalp, clean_scalp_ts, clean_ear, updated_markers
 
 def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_id, channel_names_scalp, channel_names_ear, filtered=False, fs_ear=250, fs_scalp=250):
     print("Creating dataset...")
@@ -666,7 +657,7 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_i
         label = int(m0["label"])
         # skip invalid segments
         if t1 <= t0:
-            print(f"Skipping segment {i+1} due to non-positive duration.")  
+            print(f"Skipping segment {i+1} due to non-positive duration with label {label}.")  
             continue
         
 
@@ -735,7 +726,7 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_i
             fs=scalp_dataset.fs,
             type=scalp_dataset.type
         )
-        print(f"Scalp spectrogram dataset saved at: {save_file_name}")
+        print(f"Scalp dataset saved at: {save_file_name}")
 
     if ear_eeg is not None:
         ear_dataset = EEGDataset(
@@ -757,7 +748,7 @@ def create_dataset(ear_eeg, scalp, scalp_ts, markers, type_series, participant_i
             fs=ear_dataset.fs,
             type=ear_dataset.type
         )
-        print(f"Ear spectrogram dataset saved at: {save_file_name}")
+        print(f"Ear dataset saved at: {save_file_name}")
 
 def convert_markers(csv_path, start_value=0.0):
     df = pd.read_csv(csv_path)

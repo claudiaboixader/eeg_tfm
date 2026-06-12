@@ -2,7 +2,7 @@ import numpy as np
 import os
 from src.preprocessing.config_preprocessing import CONFIG_PREPROCESSING
 from src.experiment.config_exp import CONFIG
-from src.preprocessing.utils_preprocessing import EEGDataset, create_spectogram_dataset, filter_labels, filter_rest_by_duration, trim_signals
+from src.preprocessing.utils_preprocessing import EEGDataset, check_amplitude, create_spectogram_dataset, filter_labels, filter_rest_by_duration, trim_signals
 
 def preprocessing_menu():
     print("Preprocessing data...")
@@ -57,15 +57,18 @@ def preprocessing_menu():
     if CONFIG_PREPROCESSING['discard_init_time'] is not None:
         X = trim_signals(X, y, CONFIG_PREPROCESSING, sfreq)
 
-    if data_type == "ear"and CONFIG_PREPROCESSING['spectogram']:
+    if data_type.item() == "ear" and CONFIG_PREPROCESSING['spectogram']:
         _, _, X, y = create_spectogram_dataset(presegmented_ear=(X,y),
                                   fs=sfreq,
                                   participant_id=None)
 
-    if data_type == "scalp" and CONFIG_PREPROCESSING['spectogram']:
+    if data_type.item() == "scalp" and CONFIG_PREPROCESSING['spectogram']:
         X, y, _, _ = create_spectogram_dataset(presegmented_scalp=(X,y),
                                   fs=sfreq,
                                   participant_id=None)
+        
+    if CONFIG_PREPROCESSING["check_amplitude"]:
+        X = check_amplitude(X, y, threshold_uv=100, channels_to_check=CONFIG_PREPROCESSING["channels_to_check"][data_type.item()])
 
     # preprocessed dataset
     if CONFIG_PREPROCESSING['save_path'] is not None:

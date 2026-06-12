@@ -4,7 +4,7 @@ import numpy as np
 from sklearn.decomposition import FastICA
 from config import CONFIG_PATHS
 from src.experiment.config_exp import CONFIG
-from src.preprocessing.utils_preprocessing import align_ear_scalp, butter_bandpass_filter, create_dataset, load_labels, create_spectogram_dataset
+from src.preprocessing.utils_preprocessing import align_ear_scalp, butter_bandpass_filter, clean_gaps_before_dataset_dual, create_dataset, load_labels, create_spectogram_dataset
 from src.visualization.load_plot_data import edf_to_numpy, load_s3_markers, xdf_to_numpy
 from mne.time_frequency import psd_array_multitaper
 
@@ -56,6 +56,13 @@ def dataset_builder_menu():
             print("Invalid input. Please enter 'y' for yes or 'n' for no.")
         else:
             break
+
+    while True:
+        remove_bad_segments = input("Do you want to remove bad segments based on trial duration? (y/n): ").lower()
+        if remove_bad_segments not in ['y', 'n']:
+            print("Invalid input. Please enter 'y' for yes or 'n' for no.")
+        else:
+            break
     
     """
     # this is only to compute spectograms of whole signal
@@ -75,6 +82,17 @@ def dataset_builder_menu():
             eeg_ts[i], 
             markers, 
             ear_init_ts)
+        
+        if remove_bad_segments == 'y':
+            print("Bad segments will be removed based on trial duration.")
+            scalp_cropped, scalp_time, ear_cropped, markers_shifted = clean_gaps_before_dataset_dual(
+                scalp_signal=scalp_cropped, 
+                scalp_ts=scalp_time, 
+                ear_signal=ear_cropped, 
+                markers=markers_shifted, 
+                max_gap=10.0
+            )
+
         # filter ear data only once (if i == 0)
         # filter scalp data always (if filter_data = 'y')
         fs_scalp = 250
@@ -86,14 +104,14 @@ def dataset_builder_menu():
         if filter_data == 'y' and i == 0:
             # Apply filtering to ear_cropped here
             print("Filtering applied to cropped ear data.")
-            ear_cropped = butter_bandpass_filter(ear_cropped, fs_ear, lowcut, highcut, order, notch_freq=50, Q=30)
+            ear_cropped = butter_bandpass_filter(ear_cropped, fs_ear, lowcut, highcut, order, notch_freq=50, Q=100)
             filtered_data = True
 
         if filter_data == 'y':
             print("Filtering applied to cropped scalp data.")
-            scalp_cropped = butter_bandpass_filter(scalp_cropped, fs_scalp, lowcut, highcut, order, notch_freq=50, Q=30)
+            scalp_cropped = butter_bandpass_filter(scalp_cropped, fs_scalp, lowcut, highcut, order, notch_freq=50, Q=10)
             filtered_data = True
-            
+
         create_dataset(ear_cropped if i == 0 else None, 
                         scalp_cropped, 
                         scalp_time, 

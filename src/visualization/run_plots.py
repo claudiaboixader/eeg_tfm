@@ -3,7 +3,7 @@ from scipy import fft
 import re
 import numpy as np
 from config import CONFIG_PATHS
-from src.visualization.load_plot_data import edf_to_numpy, load_s3_markers, plot_multichannel_scalp, plot_fft, plot_eeg_ear, plot_segment_data, xdf_to_numpy
+from src.visualization.load_plot_data import edf_to_numpy, load_s3_markers, plot_multichannel_scalp, plot_eeg_ear, plot_segment_data, xdf_to_numpy
 import os
 
 def visualization_menu():
@@ -147,7 +147,6 @@ def raw_filtered_fft_menu(eeg, timestamps, markers, file_name, fft_=False, chann
         
         elif mode == "4" and fft_:
             print("Mode 4: Plot Average Spectrum")
-            plot_fft(np.fft.fft(eeg, axis=0).mean(axis=1), freqs=np.fft.fftfreq(eeg.shape[0], d=(timestamps[1]-timestamps[0])), channel_indices="Average")
         
         elif mode == "5" if fft_ else "4":
             print("Go Back")
@@ -238,8 +237,12 @@ def dataset_segments_menu():
 
         data = np.load(dataset_path, allow_pickle=True)
         type_dataset = data['type']
-        if type_dataset == "ear":
-            plot_segment_data(data, segment_number, dataset_name, type_dataset)
-        else:
-            plot_segment_data(data, segment_number, dataset_name, type_dataset)
-        break
+
+        print("\nWhich type of plot do you want? (EEG signal (eeg) /fft (fft))\n")
+        plot_type = input("Plot type: ")
+    
+        if plot_type not in ["eeg", "fft"]:
+            print("Invalid input. Please enter a valid plot type (eeg/fft).")
+            continue
+
+        plot_segment_data(data, segment_number, dataset_name, type_dataset, plot_type)
