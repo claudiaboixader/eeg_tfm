@@ -36,6 +36,109 @@ def filter_labels(X, y, labels_to_keep):
 
     return X_filtered, y_filtered
     
+import numpy as np
+
+def summarize_labels(y):
+    """
+    Prints a summary of the total counts for each label type in the dataset.
+    
+    Parameters:
+    -----------
+    y : np.ndarray
+        The array of labels/markers for each trial.
+    stage_name : str
+        A descriptive string to show in the header (e.g., "BEFORE FILTERING").
+    """
+    # Create an inverse mapping from ID to label name
+    id_to_label_name = {v: k for k, v in CONFIG['markers'].items()}
+    
+    # Count unique values in y
+    unique_labels, counts = np.unique(y, return_counts=True)
+    total_trials = len(y)
+    
+    print("=" * 50)
+    print(f"LABEL SUMMARY:")
+    print("-" * 50)
+    print(f"{'Label Name (ID)':<30} | {'Count':<10} | {'Percentage':<10}")
+    print("-" * 50)
+    
+    for label_id, count in zip(unique_labels, counts):
+        # Fallback to 'Unknown' if a marker ID in the data isn't in CONFIG
+        label_name = id_to_label_name.get(label_id, f"Unknown ID")
+        label_str = f"{label_name} ({label_id})"
+        
+        percentage = (count / total_trials) * 100
+        print(f"{label_str:<30} | {count:<10} | {percentage:>6.1f}%")
+        
+    print("-" * 50)
+    print(f"{'TOTAL TRIALS':<30} | {total_trials:<10} | 100.0%")
+    print("=" * 50)
+
+def filter_by_block(X, y, block_to_exclude=None):
+    if block_to_exclude not in [1, 2, 3, 4]:
+        print(f"No valid block excluded (block_to_exclude={block_to_exclude}). Returning full dataset.")
+        return X, y
+
+    eo_id = CONFIG['markers']['eyes_open']
+    ec_id = CONFIG['markers']['eyes_close']
+
+    target_pattern = [eo_id, ec_id, eo_id, ec_id, eo_id]
+    pattern_length = len(target_pattern)
+
+    block_ids = np.zeros(len(y), dtype=int)
+    current_block = 0  # Starts at 0, bumps to 1 when the first sequence is spotted
+    
+    i = 0
+    while i < len(y):
+        # Check if there are enough trials left to match the pattern length
+        if i <= len(y) - pattern_length:
+            # Extract the next 5 markers to compare
+            current_slice = list(y[i:i+pattern_length])
+            
+            if current_slice == target_pattern:
+                current_block += 1
+                print(f"Detected start of Block {current_block} at trial index {i}")
+                
+                # Label all 5 baseline trials as part of this new block
+                block_ids[i:i+pattern_length] = current_block
+                
+                # Skip the iterator past this entire baseline sequence
+                i += pattern_length
+                continue
+        
+        # Assign subsequent trials (MI, short rests, etc.) to the active block
+        if current_block > 0:
+            block_ids[i] = current_block
+        else:
+            # In case there are any artifacts or setup trials before Block 1
+            block_ids[i] = 0 
+            
+        i += 1
+
+    total_blocks_found = np.max(block_ids)
+    
+    # --- PRINT SUMMARY ---
+    print("="*40)
+    print(f"SEQUENCE-BASED BLOCK FILTERING SUMMARY:")
+    print(f"Total blocks detected: {total_blocks_found}")
+    
+    # 3. Create the keep mask
+    keep_mask = (block_ids != block_to_exclude)
+    
+    num_excluded = np.sum(~keep_mask)
+    print(f"Excluding Block {block_to_exclude}: Dropping {num_excluded} trials.")
+    print(f"Remaining trials: {np.sum(keep_mask)} out of {len(y)}")
+    print("-"*40)
+    
+    # 4. Filter data structures safely
+    if isinstance(X, np.ndarray):
+        X_filtered = X[keep_mask]
+    else:
+        X_filtered = [X[idx] for idx in range(len(X)) if keep_mask[idx]]
+        
+    y_filtered = y[keep_mask]
+    
+    return X_filtered, y_filtered
 
 def filter_rest_by_duration(X, y, config_prep, sfreq):
     """
@@ -346,8 +449,40 @@ def check_amplitude(X, y, threshold_uv, channels_to_check):
 
     X_filtered = X[keep_mask]
     y_filtered = y[keep_mask]
-    
+
     return X_filtered, y_filtered
+
+
+def standardize_per_recording(X):
+    X = np.stack(X)  # Shape: (recordings, points/time, channels)
+    
+    # Change axis=(0, 1) to axis=1 to compute mean/std for each recording independently
+    mean = np.mean(X, axis=1, keepdims=True)
+    std = np.std(X, axis=1, keepdims=True)
+
+    # Prevent division by zero
+    std[std == 0] = 1
+
+    X_scaled = (X - mean) / std
+    return X_scaled
+
+import numpy as np
+
+def apply_car(X, channels_to_use=None):
+    X = np.stack(X)
+    X_car = np.asarray(X, dtype=np.float64).copy()
+    # 2. Determine which channels contribute to the average
+    if channels_to_use is None:
+        channels_to_use = list(range(X_car.shape[2]))
+        
+    # 3. Calculate the average signal across the selected channels.
+    common_average = np.mean(X_car[:, :, channels_to_use], axis=2, keepdims=True)
+    
+    # 4. Subtract the common average from the entire dataset
+    X_car = X_car - common_average
+    
+    return X_car
+
 
 def build_spectrogram(segment, fs, selected_channels):
     channel_imgs = []

@@ -2,7 +2,7 @@ import numpy as np
 import os
 from src.preprocessing.config_preprocessing import CONFIG_PREPROCESSING
 from src.experiment.config_exp import CONFIG
-from src.preprocessing.utils_preprocessing import EEGDataset, check_amplitude, create_spectogram_dataset, filter_labels, filter_rest_by_duration, trim_signals
+from src.preprocessing.utils_preprocessing import EEGDataset, check_amplitude, create_spectogram_dataset, filter_by_block, filter_labels, filter_rest_by_duration, standardize_per_recording, apply_car, summarize_labels, trim_signals
 
 def preprocessing_menu():
     print("Preprocessing data...")
@@ -23,6 +23,9 @@ def preprocessing_menu():
     sfreq = data['fs']
     channel_names = data['channel_names']
     data_type = data['type']
+
+    if CONFIG_PREPROCESSING['exclude_block'] is not None:
+        X, y = filter_by_block(X, y, int(CONFIG_PREPROCESSING['exclude_block']))
 
     # KEEP LABELS: keep only right/left hand
     if CONFIG_PREPROCESSING['labels_to_keep'] is not None:
@@ -68,8 +71,17 @@ def preprocessing_menu():
                                   participant_id=None)
         
     if CONFIG_PREPROCESSING["check_amplitude"]:
-        X = check_amplitude(X, y, threshold_uv=100, channels_to_check=CONFIG_PREPROCESSING["channels_to_check"][data_type.item()])
+        X, y = check_amplitude(X, y, threshold_uv=100, channels_to_check=CONFIG_PREPROCESSING["channels_to_check"][data_type.item()])
 
+    if CONFIG_PREPROCESSING['average_reference']:
+        X = apply_car(X)
+        
+    if CONFIG_PREPROCESSING["standarize"]:
+        print("Standarizing samples")
+        X = standardize_per_recording(X)
+
+    summarize_labels(y)
+        
     # preprocessed dataset
     if CONFIG_PREPROCESSING['save_path'] is not None:
         preprocessed_path = CONFIG_PREPROCESSING['save_path']
