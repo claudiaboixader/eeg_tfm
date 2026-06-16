@@ -8,7 +8,7 @@ CONFIG = {
 
     "experiment": {
         "n_trials": 18, # better if it is even, 30
-        "n_blocks": 5 # 3
+        "n_blocks": 5 # 5
     },
 
     "eyes": {
