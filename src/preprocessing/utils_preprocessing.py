@@ -36,8 +36,6 @@ def filter_labels(X, y, labels_to_keep):
 
     return X_filtered, y_filtered
     
-import numpy as np
-
 def summarize_labels(y):
     """
     Prints a summary of the total counts for each label type in the dataset.
@@ -270,13 +268,12 @@ def butter_bandpass_filter(data, fs=250, lowcut=1, highcut=50, order=4, notch_fr
         print(f"Applying notch filter at {notch_freq}Hz with Q={Q}")
         b_notch, a_notch = iirnotch(notch_freq, Q, fs)
         filtered_data = filtfilt(b_notch, a_notch, data, axis=0)
-        print(f"Applying notch filter at {notch_freq*2}Hz with Q={Q/2}")
+        print(f"Applying notch filter at {notch_freq*2}Hz with Q={Q*2}")
         b_notch, a_notch = iirnotch(notch_freq*2, Q*2, fs)
         filtered_data = filtfilt(b_notch, a_notch, filtered_data, axis=0)
     
     sos = butter(order, [low, high], btype='band', output='sos')
     filtered_data = sosfiltfilt(sos, filtered_data, axis=0)
-    
     return filtered_data
 
 
