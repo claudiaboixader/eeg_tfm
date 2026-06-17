@@ -1,0 +1,6 @@
+subject_id,model_type,accuracy,balanced_accuracy,precision,sensitivity,specificity,f1_score,auc,mean_inner_val,array_data_file
+aa_ear,FeatureRNN,58.93,58.41,59.22,69.32,47.5,63.87,0.5767,63.11,arrays_aa_ear.pkl
+al_ear,FeatureRNN,70.09,70.09,69.23,72.32,67.86,70.74,0.7467,73.13,arrays_al_ear.pkl
+av_ear,FeatureRNN,47.62,47.62,47.62,47.62,47.62,47.62,0.4717,58.19,arrays_av_ear.pkl
+aw_ear,FeatureRNN,55.36,55.0,52.0,50.0,60.0,50.98,0.6,67.8,arrays_aw_ear.pkl
+ay_ear,FeatureRNN,67.86,61.67,57.14,40.0,83.33,47.06,0.5,66.33,arrays_ay_ear.pkl
