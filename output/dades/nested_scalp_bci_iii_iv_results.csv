@@ -1,6 +1,0 @@
-subject_id,model_type,accuracy,balanced_accuracy,precision,sensitivity,specificity,f1_score,auc,mean_inner_val,array_data_file
-aa_scalp,FeatureRNN,85.12,85.0,84.62,87.5,82.5,86.03,0.9072,88.11,arrays_aa_scalp.pkl
-al_scalp,FeatureRNN,95.09,95.09,96.33,93.75,96.43,95.02,0.9748,95.76,arrays_al_scalp.pkl
-av_scalp,FeatureRNN,75.0,75.0,78.38,69.05,80.95,73.42,0.8158,76.14,arrays_av_scalp.pkl
-aw_scalp,FeatureRNN,89.29,89.23,88.46,88.46,90.0,88.46,0.9167,88.8,arrays_aw_scalp.pkl
-ay_scalp,FeatureRNN,89.29,89.44,81.82,90.0,88.89,85.71,0.9833,93.0,arrays_ay_scalp.pkl
